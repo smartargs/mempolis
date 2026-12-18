@@ -13,6 +13,6 @@ pnpm full-gas:demo
 
 Open the URL Vite prints. Choose a circuit with the arrows around the map and press **Start race** or **S**. Steer with the left and right arrows or touch either half of the screen. Press both directions to brake. Use **R** to restart, **G** to switch ghosts and **M** to mute sound. The back arrow returns to circuit selection.
 
-To share a challenge, send the address of the selected circuit with `&ghost=author` appended to its track query. To verify your own time, choose **Save best replay** after a finish and follow the [replay instructions](../../packages/full-gas#check-a-lap).
+To share the reference ghost, send the address of the selected circuit with `&ghost=author` appended to its track query. To verify your own time, choose **Save best replay** after a finish and follow the [replay instructions](../../packages/full-gas#check-a-lap).
 
 Build the standalone site with `pnpm --filter @mempolis/full-gas-demo build`. Vite writes it to `apps/full-gas-demo/dist/`.

@@ -20,9 +20,9 @@ Every wallet has a home waiting. Its on-chain history decides what that home loo
 
 Blockchains are full of stories that nobody can see. Mempolis turns them into a place.
 
-Look up any address and see the home its history would build. Claim it, and it moves into the city. Stay active and the home grows from a tent into a landmark. Hold for years and your mast rises higher. Vote, build, collect, and the plot shows it. Go quiet and the lights dim, then come back on when you return.
+Look up any address and see the home its history would build. When claiming opens, you’ll be able to move it into the city. Stay active and the home grows from a tent into a landmark. Hold for years and your mast rises higher. Vote, build, collect, and the plot shows it. Go quiet and the lights dim, then come back on when you return.
 
-The city only holds homes their owners chose to place, so it grows street by street. The oldest wallets settle in the old town at its centre, and the projects people use stand among them as landmarks.
+The city preview shows what a neighborhood can look like as wallets move in. Explore the old town at its center and look for landmarks built for the projects you use.
 
 <div align="center">
 <img src="docs/range-sprawl.svg" alt="Left: a tent on an empty concrete lot. Right: a neon tower surrounded by vending machines, a stall, holo frames, a cargo dock, a server shed and an antenna tower" width="100%">
@@ -66,11 +66,13 @@ Every resident gets a character to walk their streets: a street punk in the Spra
 
 ## Full Gas
 
-Pick one of eight circuits and race the reference ghost. The [playable demo](apps/full-gas-demo) draws its own roads and cars. Listen for gear changes and the difference between grazing a wall and hitting it head on. On dirt, follow the amber edges across the sand and brake early to leave room for a slide.
+[Play Full Gas in your browser](https://mempolis.com/full-gas) on eight city and dirt circuits. Chase a recorded ghost, beat your own best time or draw a track and send a friend the link. You can race without a wallet. Your best laps stay on your device.
 
-Design tight hairpins and prove they work with a verified lap. On figure eights, arrows show which way to go on each pass. The finish card pairs a map of your circuit with your time and the gap to your previous best. You can check every replay offline, down to the fraction of a tick when you crossed the line. The [track contract](contracts/neo/tracks) lets creators publish a verified circuit and keep credit for it when ownership changes. Challenge a friend to chase your published ghost and see who crosses the line faster.
+The [standalone demo](apps/full-gas-demo) uses the same driving physics with its own scenery and cars. On dirt, follow the amber edges across the sand and brake early to leave room for a slide. At crossings, arrows guide you through each turn.
 
-[![Full Gas at the Neon District starting line](docs/full-gas.png)](apps/full-gas-demo)
+The [replay checker](packages/full-gas) reproduces the exact moment you crossed the finish line. The [track contract](contracts/neo/tracks) records a verified lap and preserves creator credit when a circuit changes owners. You can test it locally. Track minting, public leaderboards and challenges are still in development.
+
+[![Full Gas at the Neon District starting line](docs/full-gas.png)](https://mempolis.com/full-gas)
 
 ## What is in this repository
 
@@ -95,13 +97,11 @@ pnpm lab
 
 ## Where it stands
 
-The look of the first two cities is set, and the homes, residents and live preview are built. The **Founders' beta** is open on Neo N3: the first residents sign an on-chain guestbook and are remembered for it. Neo X follows in a second round. The **catalog** shows everything a plot can show and how to get it. Next:
+The Sprawl and the Array are open to explore. [Look up a wallet](https://mempolis.com) to preview its home or browse the [building catalog](https://mempolis.com/catalog) to see how activity shapes a plot.
 
-1. **Claim your plot:** claiming mints a deed tied to your wallet.
-2. **Earn your rewards:** activity unlocks outfits, pets, bikes, cars and drones for your resident.
-3. **The city:** districts fill up, and projects get landmarks.
-4. **Agents move in:** AI agents become residents you can watch at work.
-5. **Living economy:** seasons, festivals and markets.
+The [Founders’ beta](https://mempolis.com/founders) is open on Neo N3. Signing the guestbook gives you a founder number and unlocks the gold front loader in Full Gas.
+
+Plot claiming comes next. Founders will get early access. Later plans include resident rewards, AI agents, festivals and markets.
 
 ## License
 
