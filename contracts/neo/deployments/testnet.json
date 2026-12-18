@@ -1,4 +1,13 @@
 {
+  "MempolisDeed" : {
+    "hash" : "0x446307c30ac8b5f22dcc63df99e16ff938ecf6bd",
+    "transaction" : "0x27fec632d9892db738f3d3722c7fc96a2fbda306170a9ba8a64832b247da6d2e",
+    "owner" : "NV1Q1dTdvzPbThPbSFz7zudTmsmgnCwX6c",
+    "deployer" : "NV1Q1dTdvzPbThPbSFz7zudTmsmgnCwX6c",
+    "nefChecksum" : 1838427455,
+    "fingerprint" : "ace26f1eb30659f008d93082ec3b964745508eb0ec1c8b92843c4fdc99150aaf",
+    "commit" : "1901744b026ec3ec6f7093aaf58150cb61b7643e"
+  },
   "MempolisFoundersGuestbook" : {
     "hash" : "0xd1de5478742fb5345ae64c0210edbd5575d7eacc",
     "transaction" : "0x4fca6052ddfa6f065f9712fc0eb55efa3d4575240fa87d9a0c05ea3699cb0415",

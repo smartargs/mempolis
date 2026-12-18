@@ -64,6 +64,14 @@ Every resident gets a character to walk their streets: a street punk in the Spra
 | **Verifiable** | The same input always draws the same plot. Anyone can re-render a plot from public data and check it. |
 | **Honest about time** | Long-held, long-active wallets show it. Quiet plots fade a little; nothing earned is ever taken away. |
 
+## Full Gas
+
+Pick one of eight circuits and race the reference ghost. The [playable demo](apps/full-gas-demo) draws its own roads and cars. Listen for gear changes and the difference between grazing a wall and hitting it head on. On dirt, follow the amber edges across the sand and brake early to leave room for a slide.
+
+Design tight hairpins and prove they work with a verified lap. On figure eights, arrows show which way to go on each pass. The finish card pairs a map of your circuit with your time and the gap to your previous best. You can check every replay offline, down to the fraction of a tick when you crossed the line. The [track contract](contracts/neo/tracks) lets creators publish a verified circuit and keep credit for it when ownership changes. Challenge a friend to chase your published ghost and see who crosses the line faster.
+
+[![Full Gas at the Neon District starting line](docs/full-gas.png)](apps/full-gas-demo)
+
 ## What is in this repository
 
 This is the open core of Mempolis: the parts that are useful to anyone who wants to draw worlds in code or build on Neo.
@@ -73,8 +81,10 @@ This is the open core of Mempolis: the parts that are useful to anyone who wants
 | [`engine`](packages/engine) | Low-poly isometric geometry, lighting, day and night, animation, and rendering to SVG or straight onto a canvas, also off the main thread |
 | [`reference-art`](packages/reference-art) | A deliberately plain art pack, so everything works out of the box |
 | [`asset-lab`](apps/asset-lab) | The review tool: watch any object grow, decay and animate, by day and night, from every angle |
+| [`full-gas`](packages/full-gas) | Driving physics, circuit checks, lap timing and a replay checker |
+| [`full-gas-demo`](apps/full-gas-demo) | A standalone browser racer with keyboard and touch controls |
 | [`n3-client`](packages/n3-client) | A small, browser-safe client for Neo N3 wallet history |
-| [`contracts`](contracts/neo) | The on-chain contracts: the founders' guestbook and city credits |
+| [`contracts`](contracts/neo) | The founders’ guestbook, city credits, home deeds and Full Gas track NFTs |
 
 The city's own art, rules and app stay closed for now. To open the asset lab:
 

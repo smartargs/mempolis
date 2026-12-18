@@ -3,6 +3,7 @@ package com.smartargs.mempolis.deploy;
 import com.smartargs.mempolis.guestbook.FoundersGuestbook;
 import com.smartargs.mempolis.testkit.ReadyNeoExpressContainer;
 import com.smartargs.mempolis.testkit.TestHelper;
+import com.smartargs.mempolis.tracks.FullGasTracks;
 import io.neow3j.compiler.CompilationUnit;
 import io.neow3j.compiler.Compiler;
 import io.neow3j.contract.SmartContract;
@@ -62,6 +63,19 @@ public class DeployerTest {
     private static void deploy(Deployer deployer, DeploymentPlan plan) throws Throwable {
         Hash256 transaction = deployer.send(plan);
         deployer.confirm(plan, transaction);
+    }
+
+    @Test
+    void tracksDeploymentChecksTheOwnerAndDedicatedVerifier() throws Throwable {
+        Deployer deployer = deployer();
+        CompilationUnit unit = new Compiler().compile(FullGasTracks.class.getCanonicalName());
+        ContractArtifact tracks = new ContractArtifact(unit.getNefFile(), unit.getManifest());
+        DeploymentPlan plan = deployer.plan(tracks, OWNER, KEY);
+        assertThat(plan.fee()).isPositive();
+        deploy(deployer, plan);
+        assertThat(deployer.plan(tracks, OWNER, KEY).alreadyDeployed()).isTrue();
+        Optional<ECPublicKey> other = Optional.of(Account.create().getECKeyPair().getPublicKey());
+        assertThatThrownBy(() -> deployer.plan(tracks, OWNER, other)).hasMessageContaining("different gate");
     }
 
     @Test

@@ -29,7 +29,7 @@ import static io.neow3j.types.ContractParameter.publicKey;
 public final class DeployCli {
 
     private static final String WIF_VARIABLE = "NEO_DEPLOYER_WIF";
-    private static final List<String> GATED_MODULES = List.of("guestbook", "deed");
+    private static final List<String> GATED_MODULES = List.of("guestbook", "deed", Options.TRACKS);
     private static final String DEED_MODULE = "deed";
     private static final String GUESTBOOK_MODULE = "guestbook";
     private static final String GUESTBOOK_CONTRACT = "MempolisFoundersGuestbook";

@@ -12,7 +12,7 @@ import java.util.Optional;
  * @param network the network to deploy to
  * @param modules the Gradle modules whose contracts to deploy
  * @param owner the owner to set, if one was named
- * @param gate the gate public key of the guestbook or the deed contract, if one was named
+ * @param gate the public key for vouchers or author laps, if one was named
  * @param treasury where the deed contract forwards payments, if one was named
  * @param guestbook the guestbook the deed contract reads founders from, if one was named
  * @param styles how many house styles the deed contract starts with
@@ -23,7 +23,8 @@ import java.util.Optional;
 public record Options(Network network, List<String> modules, Optional<Hash160> owner, Optional<ECPublicKey> gate,
         Optional<Hash160> treasury, Optional<Hash160> guestbook, int styles, String rpc, boolean dryRun, String commit) {
 
-    private static final List<String> ALL_MODULES = List.of("guestbook", "credits", "deed");
+    static final String TRACKS = "tracks";
+    private static final List<String> CITY_MODULES = List.of("guestbook", "credits", "deed");
     private static final int DEFAULT_STYLES = 4;
 
     /** Reads the command line: network, then contract, then flags. */
@@ -33,6 +34,8 @@ public record Options(Network network, List<String> modules, Optional<Hash160> o
         }
         Network network = Network.named(args[0]);
         List<String> modules = modules(args[1]);
+        boolean tracks = modules.contains(TRACKS);
+        if (tracks && network != Network.TESTNET) throw new IllegalArgumentException("Tracks require TestNet.");
         Optional<Hash160> owner = Optional.empty();
         Optional<ECPublicKey> gate = Optional.empty();
         Optional<Hash160> treasury = Optional.empty();
@@ -45,7 +48,11 @@ public record Options(Network network, List<String> modules, Optional<Hash160> o
         for (int i = 2; i < args.length; i++) {
             switch (args[i]) {
                 case "--owner" -> owner = Optional.of(Hash160.fromAddress(value(args, ++i)));
-                case "--gate" -> gate = Optional.of(new ECPublicKey(value(args, ++i)));
+                case "--gate", "--verifier" -> {
+                    String flag = tracks ? "--verifier" : "--gate";
+                    if (!args[i].equals(flag)) throw new IllegalArgumentException("Use " + flag + " for " + args[1] + ".");
+                    gate = Optional.of(new ECPublicKey(value(args, ++i)));
+                }
                 case "--treasury" -> treasury = Optional.of(Hash160.fromAddress(value(args, ++i)));
                 case "--guestbook" -> guestbook = Optional.of(new Hash160(value(args, ++i)));
                 case "--styles" -> styles = Integer.parseInt(value(args, ++i));
@@ -55,12 +62,13 @@ public record Options(Network network, List<String> modules, Optional<Hash160> o
                 default -> throw new IllegalArgumentException("Unknown option: " + args[i]);
             }
         }
+        if (tracks && gate.isEmpty()) throw new IllegalArgumentException("Tracks need --verifier for author laps.");
         return new Options(network, modules, owner, gate, treasury, guestbook, styles, rpc, dryRun, commit);
     }
 
     private static List<String> modules(String target) {
-        if (target.equals("all")) return ALL_MODULES;
-        if (ALL_MODULES.contains(target)) return List.of(target);
+        if (target.equals("all")) return CITY_MODULES;
+        if (CITY_MODULES.contains(target) || TRACKS.equals(target)) return List.of(target);
         throw new IllegalArgumentException("Unknown contract: " + target);
     }
 

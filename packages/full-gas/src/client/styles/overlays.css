@@ -1,0 +1,18 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+#countdown {
+  font: 700 clamp(90px, 24vw, 180px) / 1 var(--display);
+  color: var(--green);
+  text-shadow: 0 0 40px rgba(0, 229, 153, 0.6);
+}

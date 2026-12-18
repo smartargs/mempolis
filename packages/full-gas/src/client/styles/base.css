@@ -1,0 +1,71 @@
+:root {
+  --bg: #06080d;
+  --panel: rgba(14, 19, 29, 0.82);
+  --line: rgba(148, 163, 184, 0.14);
+  --line-strong: rgba(148, 163, 184, 0.28);
+  --text: #e9eef7;
+  --muted: #8f9ab0;
+  --faint: #5d677b;
+  --green: #00e599;
+  --green-deep: #00b377;
+  --cyan: #3fd8ff;
+  --magenta: #ff4fd8;
+  --warn: #ffb547;
+  --error: #ff6b81;
+  --gold: #ffc94d;
+  --author: #00e599;
+  --record: #c77dff;
+  --radius: 18px;
+  --display: 'Oswald', 'Arial Narrow', sans-serif;
+  --sans: 'TeX Gyre Heros', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.08);
+  font: 500 12px / 1.4 var(--mono);
+  text-align: center;
+}
+
+.c-cyan {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.c-green {
+  color: var(--green);
+  font-weight: 700;
+}

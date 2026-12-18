@@ -19,4 +19,5 @@ dependencies {
     testImplementation(project(":testkit"))
     testImplementation(project(":guestbook"))
     testImplementation(project(":deed"))
+    testImplementation(project(":tracks"))
 }

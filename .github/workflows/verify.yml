@@ -20,6 +20,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - run: pnpm full-gas:replay
+      - run: pnpm --filter @mempolis/full-gas-demo build
 
   contracts-neo:
     runs-on: ubuntu-latest

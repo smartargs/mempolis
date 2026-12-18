@@ -18,7 +18,7 @@ class OptionsTest {
     }
 
     @Test
-    void allMeansEveryContractAndDefaultsStaySafe() {
+    void allMeansCityContractsAndDefaultsStaySafe() {
         Options options = parse("testnet", "all");
 
         assertThat(options.network()).isEqualTo(Network.TESTNET);
@@ -26,6 +26,20 @@ class OptionsTest {
         assertThat(options.owner()).isEmpty();
         assertThat(options.rpc()).isEqualTo(Network.TESTNET.defaultRpc());
         assertThat(options.dryRun()).isFalse();
+    }
+
+    @Test
+    void tracksRequireTheirOwnVerifierAndTestnet() {
+        ECKeyPair.ECPublicKey verifier = Account.create().getECKeyPair().getPublicKey();
+        String key = Numeric.toHexStringNoPrefix(verifier.getEncoded(true));
+        Options options = parse("testnet", "tracks", "--verifier", key, "--dry-run");
+        assertThat(options.modules()).containsExactly("tracks");
+        assertThat(options.gate()).contains(verifier);
+        assertThat(options.dryRun()).isTrue();
+        assertThatThrownBy(() -> parse("testnet", "tracks")).hasMessageContaining("--verifier");
+        assertThatThrownBy(() -> parse("testnet", "tracks", "--gate", key)).hasMessageContaining("--verifier");
+        assertThatThrownBy(() -> parse("testnet", "all", "--verifier", key)).hasMessageContaining("--gate");
+        assertThatThrownBy(() -> parse("mainnet", "tracks", "--verifier", key)).hasMessageContaining("TestNet");
     }
 
     @Test

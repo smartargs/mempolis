@@ -1,15 +1,17 @@
 {
   "name": "mempolis",
   "private": true,
-  "description": "The open core of Mempolis: a code-drawn isometric engine, a reference art pack, the asset lab and a Neo N3 client.",
+  "description": "The open core of Mempolis: a code-drawn isometric engine, a reference art pack, the asset lab, Full Gas and a Neo N3 client.",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@10.34.5",
   "engines": { "node": ">=24" },
   "scripts": {
+    "full-gas:demo": "pnpm --filter @mempolis/full-gas-demo dev",
+    "full-gas:replay": "node packages/full-gas/scripts/check-replay.mjs",
     "lab": "pnpm --filter @mempolis/asset-lab dev",
     "typecheck": "pnpm -r typecheck",
-    "test": "node --test --test-reporter=spec 'packages/*/test/*.test.ts'",
+    "test": "pnpm --filter @mempolis/full-gas-engine test && node --test --test-reporter=spec 'packages/*/test/*.test.ts'",
     "typecheck:test": "tsc -p tsconfig.test.json",
     "verify": "pnpm typecheck && pnpm typecheck:test && pnpm test"
   },

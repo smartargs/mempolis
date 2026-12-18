@@ -1,0 +1,22 @@
+{
+  "name": "@mempolis/full-gas-engine",
+  "version": "0.26.0",
+  "description": "Deterministic time trials, lap replays and a browser racing client.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client/index.ts",
+    "./styles.css": "./src/client/styles/index.css",
+    "./maps": "./src/maps/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/sim",
+    "test": "vitest run",
+    "replay": "node scripts/check-replay.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.0.18"
+  }
+}
