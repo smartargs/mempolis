@@ -79,7 +79,7 @@ public class TrackSetupTest {
         assertThat(methods).filteredOn(m -> !m.isSafe()).extracting(ContractMethod::getName)
                 .containsExactlyInAnyOrder("_deploy", "update", "mint", "transfer");
         assertThat(methods).filteredOn(ContractMethod::isSafe).extracting(ContractMethod::getName)
-                .containsExactlyInAnyOrder("getOwner", "getGate", "symbol", "decimals", "totalSupply",
+                .containsExactlyInAnyOrder("getOwner", "getGate", "symbol", "decimals", "totalSupply", "weeklySupply",
                         "balanceOf", "tokens", "tokensOf", "tokenAt", "ownerOf", "properties");
         assertThat(manifest.getAbi().getEvents()).extracting(e -> e.getName()).containsExactly("Transfer");
     }

@@ -48,16 +48,29 @@ public final class Deployer {
     /** Like {@link #plan(ContractArtifact, Hash160, Optional)}, handing the contract {@code data} on deploy. */
     public DeploymentPlan plan(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate, ContractParameter data)
             throws Throwable {
+        return plan(artifact, owner, gate, data, Optional.empty());
+    }
+
+    /** Bind the leaderboard to the exact registry from the first deployment plan. */
+    public DeploymentPlan leaderboard(ContractArtifact artifact, Hash160 owner, Hash160 registry) throws Throwable {
+        if (!artifact.name().equals("FullGasLeaderboard") || registry.equals(Hash160.ZERO)) {
+            throw new IllegalArgumentException("Expected a leaderboard and a nonzero registry.");
+        }
+        return plan(artifact, owner, Optional.empty(), array(hash160(owner), hash160(registry)), Optional.of(registry));
+    }
+
+    private DeploymentPlan plan(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate,
+            ContractParameter data, Optional<Hash160> registry) throws Throwable {
         Hash160 hash = SmartContract.calcContractHash(sender.getScriptHash(), artifact.nef().getCheckSumAsInteger(),
                 artifact.name());
         if (isOnChain(hash)) {
-            verify(artifact, owner, gate, hash);
-            return new DeploymentPlan(artifact, owner, gate, hash, Optional.empty());
+            verify(artifact, owner, gate, registry, hash);
+            return new DeploymentPlan(artifact, owner, gate, registry, hash, Optional.empty());
         }
         byte[] script = new ContractManagement(neow3j)
                 .deploy(artifact.nef(), artifact.manifest(), data)
                 .getScript();
-        return new DeploymentPlan(artifact, owner, gate, hash, Optional.of(transactions.create(script)));
+        return new DeploymentPlan(artifact, owner, gate, registry, hash, Optional.of(transactions.create(script)));
     }
 
     /** Sends the plan's signed transaction without waiting for it. */
@@ -77,7 +90,7 @@ public final class Deployer {
         if (execution.getState() != NeoVMStateType.HALT) {
             throw new IllegalStateException(plan.artifact().name() + " faulted: " + execution.getException());
         }
-        verify(plan.artifact(), plan.owner(), plan.gate(), plan.hash());
+        verify(plan.artifact(), plan.owner(), plan.gate(), plan.registry(), plan.hash());
     }
 
     private static ContractParameter deployData(Hash160 owner, Optional<ECPublicKey> gate) {
@@ -93,7 +106,8 @@ public final class Deployer {
                 .getByteArray();
     }
 
-    private void verify(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate, Hash160 hash)
+    private void verify(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate,
+            Optional<Hash160> registry, Hash160 hash)
             throws IOException {
         ContractState state = neow3j.getContractState(hash).send().getContractState();
         if (state.getNef().getChecksum() != artifact.nef().getCheckSumAsInteger()) {
@@ -106,6 +120,9 @@ public final class Deployer {
         if (!actualOwner.equals(owner)) {
             throw new IllegalStateException(artifact.name() + " at 0x" + hash + " is owned by "
                     + actualOwner.toAddress() + ", not " + owner.toAddress() + ".");
+        }
+        if (registry.isPresent() && !registry.get().equals(new SmartContract(hash, neow3j).callFunctionReturningScriptHash("getTracks"))) {
+            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " uses a different track registry.");
         }
         if (gate.isPresent() && !Arrays.equals(gateOf(hash), gate.get().getEncoded(true))) {
             throw new IllegalStateException(artifact.name() + " at 0x" + hash + " has a different gate.");

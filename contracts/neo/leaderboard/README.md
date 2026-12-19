@@ -1,5 +1,63 @@
 # Full Gas leaderboard
 
-This directory reserves a place for a future Neo N3 leaderboard. It contains no deployable contract. The playable demo stores personal bests in the browser.
+A Neo N3 leaderboard for built-in circuits and tracks published through [Full Gas Tracks](../tracks). Anyone can race offline. Publishing requires a verified replay and a wallet signature. The [TestNet update log](../deployments/testnet-updates.json) records the addition of permanent track records at the original leaderboard address.
 
-The [replay checker](../../../packages/full-gas#check-a-lap) reproduces a finish time off-chain. A future result must identify the circuit, layout version and simulation version so that times from different rules stay separate. The contract design and publication mechanism remain open.
+## Track records
+
+Every circuit has a permanent top ten, with one best time per wallet. Regular submissions only update track records. A weekly submission also updates the permanent record when faster. A previous record never enters a weekly competition automatically.
+
+## Competition rules
+
+Monday at 00:00 UTC starts a fresh leaderboard. Tracks rotate in mint order. The first mint is eligible immediately. Later mints join the pool on Monday. When eight or more tracks are eligible, a circuit must wait eight weeks before returning.
+
+Anyone can call `openWeek()` to record the selection. The first accepted result also opens it. A week with neither call has no recorded appearance and does not advance the rotation.
+
+| Best verified time | Award |
+| --- | --- |
+| Faster than the author | Gold |
+| Equal to the author or up to 10% slower | Silver |
+| More than 10% and up to 20% slower | Bronze |
+| More than 20% slower | A place on the weekly table |
+
+A driver can improve one medal per week. Equal times favor the first accepted entry. When the week closes, the fastest driver keeps the trophy. Ownership of a circuit has no bearing on the driver's results.
+
+## Local checks
+
+With JDK 21 and Docker, run the following from `contracts/neo`.
+
+```sh
+./gradlew :tracks:test :leaderboard:test :tracks:neow3jCompile :leaderboard:neow3jCompile
+```
+
+Run `./deploy.sh testnet full-gas --verifier <public key> --dry-run` to price both contracts. The same command without `--dry-run` confirms the registry first and verifies the leaderboard points to that registry. Use the same build and deployer to resume a partial deployment. Deployment data for the leaderboard is an array containing the update owner's Hash160 followed by the registry's Hash160. Both addresses persist across updates. The board consults the registry's `getGate` public key and immutable `properties` for minted tracks. Built-in tracks use the same verifier.
+
+## Reads
+
+| Method | Result |
+| --- | --- |
+| `currentWeek()`, `currentTrack()` | Week number since Monday 5 January 1970 UTC and the current token ID, if any |
+| `weekTrack(week)`, `winner(week)` | Recorded circuit and the completed week's winning wallet |
+| `records(id)` | Ten fastest drivers across all weeks and ordinary races |
+| `trackBest(id, driver)` | Permanent personal best in milliseconds, or zero |
+| `weekly(week)` | Top ten wallets and their best times in milliseconds |
+| `best(week, driver)` | A driver's time, or zero |
+| `allTime()` | Top ten wallets and their counts, sorted by total medals, then gold, silver and wallet bytes |
+| `medals(driver)` | Lifetime gold, silver and bronze counts |
+| `trackStats(id)` | Recorded appearances, unique drivers, record time, holder and medal counts |
+
+## Result verification
+
+The [replay checker](../../../packages/full-gas) re-simulates both the author and driver runs under the published rules. A verifier signs the following bytes in order with P-256 and SHA-256.
+
+1. Leaderboard script hash and driver script hash in little-endian order, followed by network magic encoded as a NeoVM integer.
+2. ASCII `FGW1`, the registry hash in little-endian order, the 32-byte layout ID and SHA-256 of the exact published record.
+3. Week number, author milliseconds and driver milliseconds. Encode each as eight ASCII decimal digits by adding 10,000,000 to the value.
+4. SHA-256 of the driver's canonical run-length encoded inputs.
+
+The driver calls `submit(driver, week, id, target, lap, replay, proof)` with both times in milliseconds, the 32-byte input digest and a base64 signature containing raw r and s. A successful call emits `Lap`. The same input digest can be accepted only once per circuit, even in a later week.
+
+## Permanent score proof
+
+Call `submitScore(driver, id, builtIn, lap, replay, proof)`. The signature uses the same prefix of leaderboard, driver and network bytes as a weekly proof. For a minted circuit append ASCII `FGS1`, registry bytes, layout ID and the SHA-256 digest of the published record. For a built-in circuit append ASCII `FGD1`, registry bytes and the SHA-256 digest of UTF-8 `demo:` followed by the exact rules key. That digest is the built-in ID. In both cases append the eight ASCII digits of 10,000,000 plus the driver's milliseconds, then the 32-byte input digest. A successful call returns the lap time and emits `Score`. Weekly and permanent scores share the same duplicate replay check.
+
+The contract relies on the verifier for simulation accuracy. The signature, driver witness and input digest do not establish that a person drove the lap live. Review the verifier and the freshness of attempts before enabling valuable rewards.

@@ -2,6 +2,8 @@
 
 A Neo N3 NEP-11 contract for transferable, creator-credited racing circuits. The owner can update the contract code. A separate verifier can attest to completed laps. A mint requires both the verifier’s signature and the creator’s witness. Racing requires neither.
 
+The [weekly leaderboard](../leaderboard) uses `weeklySupply()` to keep the selection stable. The first mint is eligible immediately. A later mint joins the rotation on the following Monday at 00:00 UTC.
+
 ## Local verification
 
 From `contracts/neo`, with JDK 21 and Docker available, run the Neo Express tests and compile the contract.

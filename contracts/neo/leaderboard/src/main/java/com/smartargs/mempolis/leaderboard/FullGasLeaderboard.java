@@ -1,0 +1,289 @@
+package com.smartargs.mempolis.leaderboard;
+
+import io.neow3j.devpack.ByteString;
+import io.neow3j.devpack.Contract;
+import io.neow3j.devpack.ECPoint;
+import io.neow3j.devpack.Hash160;
+import io.neow3j.devpack.Helper;
+import io.neow3j.devpack.List;
+import io.neow3j.devpack.Map;
+import io.neow3j.devpack.Runtime;
+import io.neow3j.devpack.Storage;
+import io.neow3j.devpack.StorageContext;
+import io.neow3j.devpack.StorageMap;
+import io.neow3j.devpack.annotations.*;
+import io.neow3j.devpack.constants.CallFlags;
+import io.neow3j.devpack.constants.NamedCurveHash;
+import io.neow3j.devpack.constants.NativeContract;
+import io.neow3j.devpack.contracts.ContractManagement;
+import io.neow3j.devpack.contracts.CryptoLib;
+import io.neow3j.devpack.contracts.StdLib;
+import io.neow3j.devpack.events.Event2Args;
+import io.neow3j.devpack.events.Event4Args;
+import io.neow3j.devpack.events.Event5Args;
+
+/**
+ * Weekly competition for one FullGasTracks registry. Its verifier attests laps.
+ * Drivers must witness their own submissions. Only the owner can replace the code.
+ */
+@DisplayName("FullGasLeaderboard")
+@ContractSourceCode("https://github.com/smartargs/mempolis")
+@ManifestExtra(key = "Author", value = "SmartArgs")
+@ManifestExtra(key = "Source", value = "https://github.com/smartargs/mempolis")
+@ManifestExtra(key = "License", value = "Apache-2.0")
+@Permission(nativeContract = NativeContract.ContractManagement, methods = "update")
+@Permission(nativeContract = NativeContract.CryptoLib, methods = {"verifyWithECDsa", "sha256"})
+@Permission(nativeContract = NativeContract.StdLib, methods = {"base64Decode", "itoa"})
+@Permission(contract = "*", methods = {"getGate", "weeklySupply", "tokenAt", "properties"})
+public class FullGasLeaderboard {
+    private static final int ADMIN = 1;
+    private static final int TRACKS = 2;
+    private static final int CURSOR = 3;
+    private static final int FEATURE = 4;
+    private static final int LAST = 5;
+    private static final int APPEARANCES = 6;
+    private static final int TARGET = 7;
+    private static final int USED = 8;
+    private static final int FIRST = 9;
+    private static final int FASTEST = 10;
+
+    @DisplayName("Featured")
+    @EventParameterNames({"week", "tokenId"})
+    private static Event2Args<Integer, ByteString> featured;
+
+    @DisplayName("Lap")
+    @EventParameterNames({"week", "tokenId", "driver", "milliseconds", "replayHash"})
+    private static Event5Args<Integer, ByteString, Hash160, Integer, ByteString> posted;
+
+    @DisplayName("Score")
+    @EventParameterNames({"tokenId", "driver", "milliseconds", "replayHash"})
+    private static Event4Args<ByteString, Hash160, Integer, ByteString> scored;
+
+    /** Deploy with the update owner and the track registry's script hash. */
+    @OnDeployment
+    public static void deploy(Object data, boolean update) {
+        if (update) return;
+        if (data == null) Helper.abort("LB: bad deployment");
+        Object[] args = (Object[]) data;
+        if (args.length != 2) Helper.abort("LB: bad deployment");
+        check((Hash160) args[0]);
+        check((Hash160) args[1]);
+        StorageContext ctx = Storage.getStorageContext();
+        Storage.put(ctx, ADMIN, (Hash160) args[0]);
+        Storage.put(ctx, TRACKS, (Hash160) args[1]);
+    }
+
+    private static void firstCall() {
+        if (Runtime.getInvocationCounter() != 1) Helper.abort("LB: re-entry");
+    }
+
+    private static void check(Hash160 wallet) {
+        if (wallet == null || !Hash160.isValid(wallet) || wallet.isZero()) Helper.abort("LB: bad account");
+    }
+
+    /** Replace code with the deployment owner's authorization. */
+    public static void update(ByteString nef, String manifest, Object data) {
+        firstCall();
+        if (!Runtime.checkWitness(getOwner())) Helper.abort("LB: not owner");
+        new ContractManagement().update(nef, manifest, data);
+    }
+
+    /** Account authorized to update this contract. */
+    @Safe
+    public static Hash160 getOwner() { return Storage.getHash160(Storage.getReadOnlyContext(), ADMIN); }
+
+    /** Permanent track registry. */
+    @Safe
+    public static Hash160 getTracks() { return Storage.getHash160(Storage.getReadOnlyContext(), TRACKS); }
+
+    /** Number of complete UTC weeks since Monday 5 January 1970. */
+    @Safe
+    public static int currentWeek() { return (Runtime.getTime() - 345600000) / 604800000; }
+
+    /** Permanent circuit of an opened competition, or null. */
+    @Safe
+    public static ByteString weekTrack(int week) {
+        return new StorageMap(Storage.getReadOnlyContext(), FEATURE).get(week);
+    }
+
+    private static int next(int week) {
+        int count = (int) Contract.call(getTracks(), "weeklySupply", CallFlags.ReadOnly, new Object[]{});
+        if (count == 0) return 0;
+        StorageContext ctx = Storage.getReadOnlyContext();
+        StorageMap last = new StorageMap(ctx, LAST);
+        int index = Storage.getIntOrZero(ctx, CURSOR);
+        for (int i = 0; i < 8; i++) {
+            index = index % count + 1;
+            if (count < 8 || week - last.getIntOrZero(index) >= 8) return index;
+        }
+        return 0;
+    }
+
+    private static ByteString token(int index) {
+        if (index == 0) return null;
+        return (ByteString) Contract.call(getTracks(), "tokenAt", CallFlags.ReadOnly, new Object[]{index});
+    }
+
+    /** This week's circuit, including the next eligible circuit before opening. */
+    @Safe
+    public static ByteString currentTrack() {
+        int week = currentWeek();
+        ByteString id = weekTrack(week);
+        if (id == null) return token(next(week));
+        return id;
+    }
+
+    private static void pin(int week, int index, ByteString id) {
+        StorageContext ctx = Storage.getStorageContext();
+        Storage.put(ctx, CURSOR, index);
+        new StorageMap(ctx, FEATURE).put(week, id);
+        new StorageMap(ctx, LAST).put(index, week);
+        StorageMap count = new StorageMap(ctx, APPEARANCES);
+        count.put(id, count.getIntOrZero(id) + 1);
+    }
+
+    /** Anyone can pin the next circuit on Monday, even before the first lap. */
+    public static ByteString openWeek() {
+        firstCall();
+        int week = currentWeek();
+        ByteString id = weekTrack(week);
+        if (id == null) {
+            int index = next(week);
+            id = token(index);
+            if (id == null) Helper.abort("LB: no tracks");
+            pin(week, index, id);
+            featured.fire(week, id);
+        }
+        return id;
+    }
+
+    private static void verify(Hash160 driver, int week, ByteString id, int target, int lap, ByteString replay, String proof) {
+        if (proof == null || proof.length() != 88) Helper.abort("LB: bad proof");
+        ByteString signature = new StdLib().base64Decode(proof);
+        if (signature.length() != 64) Helper.abort("LB: bad proof");
+        Hash160 registry = getTracks();
+        ECPoint gate = (ECPoint) Contract.call(registry, "getGate", CallFlags.ReadOnly, new Object[]{});
+        CryptoLib crypto = new CryptoLib();
+        ByteString message = Runtime.getExecutingScriptHash().toByteString().concat(driver).concat(Runtime.getNetwork())
+                .concat(week > 0 ? "FGW1" : week == 0 ? "FGS1" : "FGD1").concat(registry).concat(id);
+        if (week >= 0) {
+            Map<String, Object> metadata = (Map<String, Object>) Contract.call(registry, "properties", CallFlags.ReadOnly, new Object[]{id});
+            message = message.concat(crypto.sha256((ByteString) metadata.get("record")));
+        }
+        if (week > 0) message = message.concat(Standings.digits(week)).concat(Standings.digits(target));
+        message = message.concat(Standings.digits(lap)).concat(replay);
+        if (!crypto.verifyWithECDsa(message, gate, signature, NamedCurveHash.secp256r1SHA256)) Helper.abort("LB: bad proof");
+    }
+
+    /** Submit a verified improvement. Returns 0 for no medal, 1 bronze, 2 silver or 3 gold. */
+    public static int submit(Hash160 driver, int week, ByteString id, int target, int lap, ByteString replay, String proof) {
+        firstCall();
+        check(driver);
+        if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+        if (week != currentWeek()) Helper.abort("LB: wrong week");
+        if (id == null || id.length() != 32 || replay == null || replay.length() != 32) Helper.abort("LB: bad hash");
+        if (target < 1 || target > 300000 || lap < 1 || lap > 300000) Helper.abort("LB: bad time");
+        ByteString active = weekTrack(week);
+        int index = 0;
+        if (active == null) {
+            index = next(week);
+            active = token(index);
+        }
+        if (active == null || !active.equals(id)) Helper.abort("LB: wrong track");
+        StorageContext ctx = Storage.getStorageContext();
+        StorageMap targets = new StorageMap(ctx, TARGET);
+        int prior = targets.getIntOrZero(id);
+        if (prior != 0 && prior != target) Helper.abort("LB: wrong target");
+        int old = Standings.time(week, driver);
+        if (old > 0 && lap >= old) Helper.abort("LB: no improvement");
+        ByteString key = new CryptoLib().sha256(id.concat(replay));
+        StorageMap used = new StorageMap(ctx, USED);
+        if (used.get(key) != null) Helper.abort("LB: duplicate lap");
+        verify(driver, week, id, target, lap, replay, proof);
+        if (index > 0) pin(week, index, id);
+        used.put(key, 1);
+        if (prior == 0) targets.put(id, target);
+        Standings.save(week, id, driver, old, lap, target);
+        StorageMap fastest = new StorageMap(ctx, FASTEST);
+        if (fastest.getIntOrZero(week) == 0 || lap < fastest.getIntOrZero(week)) {
+            fastest.put(week, lap);
+            new StorageMap(ctx, FIRST).put(week, driver);
+        }
+        if (index > 0) featured.fire(week, id);
+        posted.fire(week, id, driver, lap, replay);
+        return Standings.tier(lap, target);
+    }
+
+    /** Publish a lifetime record independently of weekly eligibility. No medals are awarded here. */
+    public static int submitScore(Hash160 driver, ByteString id, boolean builtIn, int lap, ByteString replay, String proof) {
+        firstCall();
+        check(driver);
+        if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+        if (id == null || id.length() != 32 || replay == null || replay.length() != 32) Helper.abort("LB: bad hash");
+        if (lap < 1 || lap > 300000) Helper.abort("LB: bad time");
+        int old = Standings.personal(id, driver);
+        if (old > 0 && lap >= old) Helper.abort("LB: no improvement");
+        ByteString key = new CryptoLib().sha256(id.concat(replay));
+        StorageMap used = new StorageMap(Storage.getStorageContext(), USED);
+        if (used.get(key) != null) Helper.abort("LB: duplicate lap");
+        verify(driver, builtIn ? -1 : 0, id, 0, lap, replay, proof);
+        used.put(key, 1);
+        Standings.saveTrack(id, driver, lap);
+        scored.fire(id, driver, lap, replay);
+        return lap;
+    }
+
+    /** Fastest published time for this wallet and track, including any faster weekly lap. */
+    @Safe
+    public static int trackBest(ByteString id, Hash160 driver) {
+        check(driver);
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        return Standings.personal(id, driver);
+    }
+
+    /** Fastest ten wallets across all appearances of a track. */
+    @Safe
+    public static List<Object[]> records(ByteString id) {
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        return Standings.top(0, id);
+    }
+
+    /** A completed week's trophy belongs to the first driver to set its fastest lap. */
+    @Safe
+    public static Hash160 winner(int week) {
+        if (week >= currentWeek()) return null;
+        return new StorageMap(Storage.getReadOnlyContext(), FIRST).getHash160(week);
+    }
+
+    /** Personal weekly time in milliseconds or zero. */
+    @Safe
+    public static int best(int week, Hash160 driver) {
+        check(driver);
+        return Standings.time(week, driver);
+    }
+
+    /** Lifetime driver gold, silver and bronze. */
+    @Safe
+    public static Object[] medals(Hash160 driver) {
+        check(driver);
+        return Standings.medals(driver.toByteString());
+    }
+
+    /** Appearances, unique drivers, fastest lap, record holder and medals. */
+    @Safe
+    public static Object[] trackStats(ByteString id) {
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        return Standings.stats(id, new StorageMap(Storage.getReadOnlyContext(), APPEARANCES).getIntOrZero(id));
+    }
+
+    /** Ten fastest verified laps, ordered by time then submission order. */
+    @Safe
+    public static List<Object[]> weekly(int week) {
+        if (week < 1 || week > currentWeek()) Helper.abort("LB: bad week");
+        return Standings.top(week, null);
+    }
+
+    /** Ten most decorated wallets, ordered by total, gold, silver, then wallet bytes. */
+    @Safe
+    public static List<Object[]> allTime() { return Standings.top(0, null); }
+}

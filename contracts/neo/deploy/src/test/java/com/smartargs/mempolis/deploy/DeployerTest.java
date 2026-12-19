@@ -4,6 +4,7 @@ import com.smartargs.mempolis.guestbook.FoundersGuestbook;
 import com.smartargs.mempolis.testkit.ReadyNeoExpressContainer;
 import com.smartargs.mempolis.testkit.TestHelper;
 import com.smartargs.mempolis.tracks.FullGasTracks;
+import com.smartargs.mempolis.leaderboard.FullGasLeaderboard;
 import io.neow3j.compiler.CompilationUnit;
 import io.neow3j.compiler.Compiler;
 import io.neow3j.contract.SmartContract;
@@ -76,6 +77,24 @@ public class DeployerTest {
         assertThat(deployer.plan(tracks, OWNER, KEY).alreadyDeployed()).isTrue();
         Optional<ECPublicKey> other = Optional.of(Account.create().getECKeyPair().getPublicKey());
         assertThatThrownBy(() -> deployer.plan(tracks, OWNER, other)).hasMessageContaining("different gate");
+    }
+
+    @Test
+    void pairedPlansBindToOneRegistryAndCanResumeWithoutDeployingTwice() throws Throwable {
+        Deployer deployer = deployer();
+        var tracks = new Compiler().compile(FullGasTracks.class.getCanonicalName());
+        var board = new Compiler().compile(FullGasLeaderboard.class.getCanonicalName());
+        var registry = new ContractArtifact(tracks.getNefFile(), tracks.getManifest());
+        var standings = new ContractArtifact(board.getNefFile(), board.getManifest());
+        DeploymentPlan first = deployer.plan(registry, OWNER, KEY);
+        DeploymentPlan second = deployer.leaderboard(standings, OWNER, first.hash());
+        assertThat(second.fee()).isPositive();
+        deploy(deployer, first);
+        deploy(deployer, second);
+        assertThat(deployer.plan(registry, OWNER, KEY).alreadyDeployed()).isTrue();
+        assertThat(deployer.leaderboard(standings, OWNER, first.hash()).alreadyDeployed()).isTrue();
+        assertThatThrownBy(() -> deployer.leaderboard(standings, OWNER, OWNER)).hasMessageContaining("different track registry");
+        assertThatThrownBy(() -> deployer.leaderboard(standings, OWNER, Hash160.ZERO)).hasMessageContaining("nonzero");
     }
 
     @Test

@@ -8,7 +8,7 @@ fail() {
 }
 
 usage='Usage: ./deploy.sh <testnet|mainnet> <guestbook|credits|deed|all> [--owner <address>] [--gate <public key>] [--treasury <address>] [--guestbook <hash>] [--styles <n>] [--rpc <url>] [--dry-run]
-       ./deploy.sh testnet tracks --verifier <public key> [--owner <address>] [--rpc <url>] [--dry-run]
+       ./deploy.sh testnet <tracks|full-gas> --verifier <public key> [--owner <address>] [--rpc <url>] [--dry-run]
        ./deploy.sh setup <testnet|mainnet> --plan <file> [--deed <hash>] [--rpc <url>] [--dry-run]
        ./deploy.sh owner <testnet|mainnet> <setPrice|setPhase|openRingUpTo|setStyleCount> <numbers...> [--deed <hash>] [--rpc <url>] [--dry-run]
        ./deploy.sh wallet <name>'

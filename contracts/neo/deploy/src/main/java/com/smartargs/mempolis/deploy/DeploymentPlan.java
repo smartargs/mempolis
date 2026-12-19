@@ -12,10 +12,12 @@ import java.util.Optional;
  * @param artifact the contract
  * @param owner the owner it will have
  * @param gate the public key of its vouchers, for a contract that has them
+ * @param registry expected track registry for a leaderboard
  * @param hash the contract's address
  * @param transaction the signed deployment, absent when the contract is already on chain
  */
-public record DeploymentPlan(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate, Hash160 hash,
+public record DeploymentPlan(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate,
+        Optional<Hash160> registry, Hash160 hash,
         Optional<Transaction> transaction) {
 
     /** Whether the contract is already on chain, so nothing needs sending. */

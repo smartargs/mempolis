@@ -1,0 +1,17 @@
+{
+  "FullGasLeaderboard": [
+    {
+      "revision": 1,
+      "hash": "0x99d70cd6b322d549f5320c65e32c999856575840",
+      "transaction": "0x5c50f6582fbba343809d88c094d9cd6e0babd93f205e75f5803ba36ce745b644",
+      "blockTime": "2026-12-18T15:13:55.712Z",
+      "owner": "NV1Q1dTdvzPbThPbSFz7zudTmsmgnCwX6c",
+      "previousNefChecksum": 1508827211,
+      "nefChecksum": 3095436639,
+      "fingerprint": "cd802013e33e6edf6e6e5c7c683e0446cbb692b3d0cb2e35927b18e63251c711",
+      "commit": "d207e73a68cc97b0b06e18ec95bb6af647053f45-dirty",
+      "systemFee": "0.07921285",
+      "networkFee": "0.00164451"
+    }
+  ]
+}

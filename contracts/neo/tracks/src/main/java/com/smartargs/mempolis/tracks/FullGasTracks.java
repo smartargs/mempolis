@@ -48,6 +48,8 @@ public class FullGasTracks {
     private static final int NAME = 8;
     private static final int RECORD = 9;
     private static final int INDEX = 10;
+    private static final int MINT_WEEK = 11;
+    private static final int ELIGIBLE = 12;
 
     @DisplayName("Transfer")
     @EventParameterNames({"from", "to", "amount", "tokenId"})
@@ -95,6 +97,11 @@ public class FullGasTracks {
         if (!crypto.verifyWithECDsa(message, getGate(), signature, NamedCurveHash.secp256r1SHA256)) Helper.abort("FG: bad proof");
         StorageContext ctx = Storage.getStorageContext();
         int number = totalSupply() + 1;
+        int week = (Runtime.getTime() - 345600000) / 604800000;
+        if (Storage.getIntOrZero(ctx, MINT_WEEK) != week) {
+            Storage.put(ctx, MINT_WEEK, week);
+            Storage.put(ctx, ELIGIBLE, number == 1 ? 1 : number - 1);
+        }
         Storage.put(ctx, SUPPLY, number);
         new StorageMap(ctx, INDEX).put(number, id);
         new StorageMap(ctx, NAME).put(id, name);
@@ -168,6 +175,16 @@ public class FullGasTracks {
     /** Number of confirmed circuits. */
     @Safe
     public static int totalSupply() { return Storage.getIntOrZero(Storage.getReadOnlyContext(), SUPPLY); }
+
+    /** Monday's catalogue size, with the first ever mint eligible immediately. */
+    @Safe
+    public static int weeklySupply() {
+        StorageContext ctx = Storage.getReadOnlyContext();
+        if (Storage.getIntOrZero(ctx, MINT_WEEK) == (Runtime.getTime() - 345600000) / 604800000) {
+            return Storage.getIntOrZero(ctx, ELIGIBLE);
+        }
+        return totalSupply();
+    }
 
     /** Number of circuits owned by a wallet. */
     @Safe

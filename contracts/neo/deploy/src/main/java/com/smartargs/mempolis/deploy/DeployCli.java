@@ -67,12 +67,16 @@ public final class DeployCli {
         Deployer deployer = new Deployer(neow3j, sender);
         List<DeploymentPlan> plans = new ArrayList<>();
         Optional<Hash160> guestbookThisRun = Optional.empty();
+        Optional<Hash160> registry = Optional.empty();
         for (Map.Entry<String, ContractArtifact> entry : byModule.entrySet()) {
             String module = entry.getKey();
             Optional<ECPublicKey> gate = GATED_MODULES.contains(module) ? options.gate() : Optional.empty();
-            DeploymentPlan plan = module.equals(DEED_MODULE)
-                    ? deployer.plan(entry.getValue(), owner, gate, deedData(options, owner, guestbookThisRun))
-                    : deployer.plan(entry.getValue(), owner, gate);
+            DeploymentPlan plan = switch (module) {
+                case DEED_MODULE -> deployer.plan(entry.getValue(), owner, gate, deedData(options, owner, guestbookThisRun));
+                case Options.LEADERBOARD -> deployer.leaderboard(entry.getValue(), owner, registry.orElseThrow());
+                default -> deployer.plan(entry.getValue(), owner, gate);
+            };
+            if (module.equals(Options.TRACKS)) registry = Optional.of(plan.hash());
             if (module.equals(GUESTBOOK_MODULE)) guestbookThisRun = Optional.of(plan.hash());
             plans.add(plan);
         }

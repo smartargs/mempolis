@@ -43,6 +43,17 @@ class OptionsTest {
     }
 
     @Test
+    void fullGasDeploysInOrderAndOnlyOnTestnetWithItsOwnVerifier() {
+        String key = Numeric.toHexStringNoPrefix(Account.create().getECKeyPair().getPublicKey().getEncoded(true));
+        Options options = parse("testnet", "full-gas", "--verifier", key, "--dry-run");
+        assertThat(options.modules()).containsExactly("tracks", "leaderboard");
+        assertThat(options.dryRun()).isTrue();
+        assertThatThrownBy(() -> parse("mainnet", "full-gas", "--verifier", key)).hasMessageContaining("TestNet");
+        assertThatThrownBy(() -> parse("testnet", "full-gas")).hasMessageContaining("--verifier");
+        assertThatThrownBy(() -> parse("testnet", "leaderboard")).hasMessageContaining("Unknown contract");
+    }
+
+    @Test
     void readsEveryFlag() {
         Hash160 owner = Account.create().getScriptHash();
 

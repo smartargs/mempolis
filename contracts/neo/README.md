@@ -8,6 +8,7 @@ The Mempolis contracts for Neo N3, written in Java with [neow3j](https://neow3j.
 | [`credits`](credits) | City credits: a soft currency earned by staying active, which cannot be transferred |
 | [`deed`](deed) | Deeds: one soulbound NEP-11 token per wallet for its home on a lot of the city's plan |
 | [`tracks`](tracks) | Full Gas track NFTs with verified author laps and transferable ownership |
+| [`leaderboard`](leaderboard) | Full Gas track records, weekly results, all-time medals and circuit history |
 | [`testkit`](testkit) | Test helpers and the test node's config, shared by the contract modules |
 | [`deploy`](deploy) | The deploy tool behind `deploy.sh` |
 
@@ -33,7 +34,7 @@ Classes in a `testsupport` package are test code. They sit in `src/main` because
 ./deploy.sh mainnet guestbook --gate <key> --owner <owner address>
 ```
 
-Choose `credits`, `deed` or `all` for the city contracts. The [track registry](tracks) has its own `tracks` target and verifier. Use `--rpc <url>` to pick another node. `--gate` is the public key whose vouchers the guestbook and the deed contract accept. The deed contract also needs `--treasury <address>`, where payments go, and reads founders from the guestbook recorded for that network unless `--guestbook <hash>` names another; `--styles <n>` sets how many house styles it starts with (4 by default). The script finds JDK 21 by itself or uses `JAVA_HOME`, and always builds first.
+Choose `credits`, `deed` or `all` for the city contracts. The [track registry](tracks) has its own `tracks` target and verifier. Use `testnet full-gas --verifier <public key> --dry-run` to simulate both the registry and its [leaderboard](leaderboard). Use `--rpc <url>` to pick another node. `--gate` is the public key whose vouchers the guestbook and the deed contract accept. The deed contract also needs `--treasury <address>`, where payments go, and reads founders from the guestbook recorded for that network unless `--guestbook <hash>` names another; `--styles <n>` sets how many house styles it starts with (4 by default). The script finds JDK 21 by itself or uses `JAVA_HOME`, and always builds first.
 
 The key comes from `NEO_DEPLOYER_WIF`, which `deploy.sh` reads from a git-ignored `.env` next to it, or from a hidden prompt. It only signs and pays for the deployment. The contract's owner is whatever `--owner` names, and that account does not have to sign. A deployment costs about 10 GAS per contract.
 

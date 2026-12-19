@@ -24,6 +24,7 @@ public record Options(Network network, List<String> modules, Optional<Hash160> o
         Optional<Hash160> treasury, Optional<Hash160> guestbook, int styles, String rpc, boolean dryRun, String commit) {
 
     static final String TRACKS = "tracks";
+    static final String LEADERBOARD = "leaderboard";
     private static final List<String> CITY_MODULES = List.of("guestbook", "credits", "deed");
     private static final int DEFAULT_STYLES = 4;
 
@@ -68,6 +69,7 @@ public record Options(Network network, List<String> modules, Optional<Hash160> o
 
     private static List<String> modules(String target) {
         if (target.equals("all")) return CITY_MODULES;
+        if (target.equals("full-gas")) return List.of(TRACKS, LEADERBOARD);
         if (CITY_MODULES.contains(target) || TRACKS.equals(target)) return List.of(target);
         throw new IllegalArgumentException("Unknown contract: " + target);
     }
