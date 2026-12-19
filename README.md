@@ -66,11 +66,11 @@ Every resident gets a character to walk their streets: a street punk in the Spra
 
 ## Full Gas
 
-[Play Full Gas in your browser](https://mempolis.com/full-gas) on eight city and dirt circuits. Chase a recorded ghost, beat your own best time or draw a track and send a friend the link. You can race without a wallet. Your best laps stay on your device.
+[Play Full Gas in your browser](https://mempolis.com/full-gas) on eight city and dirt circuits. Chase a recorded ghost and see exactly how much faster or slower you were at the finish. Draw a track, choose one to five laps and test it yourself. You can race without a wallet. Your best times stay on your device.
 
 The [standalone demo](apps/full-gas-demo) uses the same driving physics with its own scenery and cars. On dirt, follow the amber edges across the sand and brake early to leave room for a slide. At crossings, arrows guide you through each turn.
 
-The [replay checker](packages/full-gas) reproduces the exact moment you crossed the finish line. The [track contract](contracts/neo/tracks) records a verified lap and preserves creator credit when a circuit changes owners. You can test it locally. Track minting, public leaderboards and challenges are still in development.
+The [replay checker](packages/full-gas) reproduces the exact moment you crossed the finish line. The [track contract](contracts/neo/tracks) records a verified lap and preserves creator credit when a circuit changes owners. On Neo N3 TestNet you can mint tracks and publish verified times to the [leaderboard](contracts/neo/leaderboard). You can test a track as often as you like. Minting sets your fastest complete race as the permanent author time. You can still race with the same wallet to improve your leaderboard time. Each circuit keeps its records when a new week starts. Only the featured circuit awards medals. Drivers keep their medals when a track changes hands. The live game still uses local times.
 
 [![Full Gas at the Neon District starting line](docs/full-gas.png)](https://mempolis.com/full-gas)
 
@@ -86,7 +86,7 @@ This is the open core of Mempolis: the parts that are useful to anyone who wants
 | [`full-gas`](packages/full-gas) | Driving physics, circuit checks, lap timing and a replay checker |
 | [`full-gas-demo`](apps/full-gas-demo) | A standalone browser racer with keyboard and touch controls |
 | [`n3-client`](packages/n3-client) | A small, browser-safe client for Neo N3 wallet history |
-| [`contracts`](contracts/neo) | The founders’ guestbook, city credits, home deeds and Full Gas track NFTs |
+| [`contracts`](contracts/neo) | The founders’ guestbook, city credits, home deeds, Full Gas track NFTs and weekly results |
 
 The city's own art, rules and app stay closed for now. To open the asset lab:
 

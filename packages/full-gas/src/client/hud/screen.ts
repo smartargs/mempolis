@@ -7,6 +7,7 @@ export function mountScreen(): void {
       <div class="hud-top">
         <div id="timer">0.000</div>
         <div id="best">PB —</div>
+        <div id="lap" role="status"></div>
       </div>
       <div class="speedometer"><span id="speed">0</span> km/h</div>
       <div class="hud-buttons">
@@ -26,6 +27,7 @@ export function mountScreen(): void {
         <p id="start-label" class="start-brand">Full Gas</p>
         <h1 id="track-name"></h1>
         <p class="start-controls">
+          <span id="start-laps"></span>
           <span class="keys"><kbd>←</kbd> <kbd>→</kbd> to steer</span>
           <span class="touch">Tap left or right to steer</span>
         </p>

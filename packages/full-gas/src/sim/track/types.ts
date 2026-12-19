@@ -8,6 +8,8 @@ export interface TrackDef {
   readonly time: 'day' | 'night';
   /** Omitted on legacy asphalt circuits. */
   readonly surface?: 'city' | 'dirt';
+  /** Number of complete circuits required to finish. Defaults to one. */
+  readonly laps?: number;
   width: number;
   /** Circuit control points in driving order. The first is the shared start/finish and is listed only once. */
   points: ReadonlyArray<readonly [number, number]>;
@@ -30,6 +32,7 @@ export interface Crossing { at: number; other: number; sine: number }
 /** A built track: the sampled centerline plus derived start and finish line. */
 export interface Track {
   def: TrackDef;
+  readonly laps: number;
   xs: Float64Array;
   ys: Float64Array;
   /** Cumulative centerline distance at each sample. */

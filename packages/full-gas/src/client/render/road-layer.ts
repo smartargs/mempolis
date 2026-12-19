@@ -17,8 +17,9 @@ export class RoadLayer {
   /** Draws the active crossing and the timing line beneath the cars. */
   drawGround(ctx: CanvasRenderingContext2D, progress: number, night: boolean): void {
     this.guides.draw(ctx, progress, night);
-    const returning = progress > this.track.length / 2;
-    if (this.track.crossings.length && Math.abs(progress - (returning ? this.track.length : 0)) > 900) return;
+    const length = this.track.length;
+    const returning = progress > (this.track.laps - 0.5) * length;
+    if (this.track.crossings.length && Math.abs(progress - Math.round(progress / length) * length) > 900) return;
     const line = this.track.finish;
     const color = returning ? this.theme.finish : this.theme.start;
     const half = this.track.halfWidth;

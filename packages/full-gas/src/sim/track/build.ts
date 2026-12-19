@@ -1,3 +1,4 @@
+import { lapCount } from './laps.ts';
 import { crossingsOf } from './crossings.ts';
 import { headingFromVector } from '../math/index.ts';
 import type { CenterlinePoint, FinishLine, Track, TrackDef } from './types.ts';
@@ -81,6 +82,7 @@ export function buildTrack(def: TrackDef): Track {
   const start = { x: xs[0], y: ys[0], tx: (xs[1] - xs[0]) / cum[1], ty: (ys[1] - ys[0]) / cum[1] };
   const road = {
     def,
+    laps: lapCount(def.laps),
     xs: Float64Array.from(xs),
     ys: Float64Array.from(ys),
     cum,

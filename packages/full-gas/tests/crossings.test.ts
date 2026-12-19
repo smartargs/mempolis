@@ -52,6 +52,7 @@ describe('junctions and extended circuits', () => {
       expect(race.finished).toBe(false);
     }
     checkLap(eight);
+    checkLap({ ...eight, laps: 2 });
   });
 
   it('stays on course when the other passage crosses the starting stripe', () => {
@@ -72,6 +73,7 @@ describe('junctions and extended circuits', () => {
   it('accepts 96 handles over 120 grid spaces, within both publishing limits', () => {
     const draft = denseCircuit();
     expect(draft.points).toHaveLength(96);
+    expect(layoutOf({ ...draft, laps: 5, surface: 'dirt' }).length).toBeLessThanOrEqual(512);
     expect(playable(draft).length).toBeGreaterThan(120 * 200);
     checkLap(draft);
     expect(() => parseDraft({ ...draft, points: [...draft.points, [1,1]] })).toThrow();

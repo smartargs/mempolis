@@ -26,6 +26,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+#lap:not(:empty) {
+  margin-top: 4px;
+  padding: 5px 10px;
+  background: #051218e6;
+  border: 1px solid #00e59970;
+  border-radius: 999px;
+  color: var(--green);
+  font: 700 14px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+#lap.final-lap {
+  color: #03140d;
+  background: var(--green);
+}
+
 .speedometer {
   position: absolute;
   right: max(20px, env(safe-area-inset-right));
@@ -50,7 +68,6 @@ body:has(#finish:not(.hidden)) #hud {
 }
 
 @media (max-width: 365px) {
-  .hud-buttons { gap: 3px; }
   #timer { font-size: 22px; letter-spacing: 0; }
 }
 
@@ -60,6 +77,10 @@ body:has(#finish:not(.hidden)) #hud {
   right: max(14px, env(safe-area-inset-right));
   display: flex;
   gap: 8px;
+}
+
+@media (max-width: 365px) {
+  .hud-buttons { gap: 3px; }
 }
 
 #version {

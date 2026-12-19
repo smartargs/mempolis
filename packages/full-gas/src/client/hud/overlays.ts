@@ -1,7 +1,7 @@
 import { formatTime, type Track } from '../../sim/index.ts';
 import { requireElement } from './dom.ts';
 import type { LapChallenge } from '../../challenge.ts';
-import { challengeResult, finishGap } from './finish.ts';
+import { challengeResult, finishGap, ghostGap, type GhostBenchmark } from './finish.ts';
 import { drawFinishRoute } from './finish-route.ts';
 
 const GO_VISIBLE_MS = 500;
@@ -11,6 +11,7 @@ export interface FinishSummary {
   finishTicks: number;
   /** The personal best before this run, or null for a first finish. */
   previousBestTicks: number | null;
+  ghost: GhostBenchmark | null;
 }
 
 /** Full-screen panels: title, countdown and finish. */
@@ -28,7 +29,9 @@ export class Overlays {
       label.textContent = `Beat ${challenge.driver} · ${formatTime(challenge.finishTicks)} s`;
     }
     requireElement('track-name').textContent = track.def.name;
-    requireElement('finish-track').textContent = track.def.name;
+    const distance = track.laps > 1 ? track.laps + ' laps' : '';
+    requireElement('start-laps').textContent = distance;
+    requireElement('finish-track').textContent = track.def.name + (distance ? ' · ' + distance : '');
     drawFinishRoute(requireElement<HTMLCanvasElement>('finish-route'), track);
     requireElement<HTMLAnchorElement>('finish-home').href = homeUrl;
     requireElement<HTMLButtonElement>('race-again').addEventListener('click', onRetry);
@@ -58,10 +61,18 @@ export class Overlays {
   }
 
   /** Shows the finish screen for a run. */
-  showFinish({ finishTicks, previousBestTicks }: FinishSummary): void {
+  showFinish({ finishTicks, previousBestTicks, ghost }: FinishSummary): void {
     this.finishTime.textContent = formatTime(finishTicks);
-    const gap = this.challenge ? challengeResult(finishTicks, this.challenge) : finishGap(finishTicks, previousBestTicks);
-    this.finishDelta.textContent = gap.text;
+    const gap = this.challenge && ghost?.kind !== 'best' ? challengeResult(finishTicks, this.challenge)
+      : ghost ? ghostGap(finishTicks, ghost) : finishGap(finishTicks, previousBestTicks);
+    this.finishDelta.replaceChildren();
+    if (gap.text) {
+      const amount = document.createElement('strong');
+      amount.textContent = gap.text;
+      const reference = document.createElement('span');
+      reference.textContent = gap.reference;
+      this.finishDelta.append(amount, ' ', reference);
+    }
     this.finishDelta.dataset.trend = gap.trend;
     this.finish.classList.remove('hidden');
   }

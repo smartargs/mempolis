@@ -15,6 +15,8 @@ export interface RaceState {
   car: CarState;
   /** Signed centreline distance from launch, continuous across the timing line. */
   progress: number;
+  /** Current lap, starting at one and remaining on the last lap after the finish. */
+  lap: number;
   finished: boolean;
   /** Finish time in ticks, including the fraction of the final tick. */
   finishTicks: number;
@@ -26,6 +28,7 @@ export function createRace(track: Track): RaceState {
     tick: 0,
     car: createCar(track.startX, track.startY, track.startHeading),
     progress: 0,
+    lap: 1,
     finished: false,
     finishTicks: 0,
   };
@@ -41,7 +44,7 @@ function crossedFinish(race: RaceState, track: Track, ox: number, oy: number): n
 }
 
 /**
- * Advances the run by one tick with the given input bits and times a forward finish after a lap.
+ * Advances the run by one tick with the given input bits and times the final forward crossing.
  * After the finish the car coasts and input is ignored. Resets and fills `ev`.
  */
 export function stepRace(race: RaceState, track: Track, input: number, ev: StepEvents): void {
@@ -51,14 +54,19 @@ export function stepRace(race: RaceState, track: Track, input: number, ev: StepE
   const s = stepCar(race.car, input, track, ev, race.finished, race.progress);
   race.tick++;
   if (race.finished) return;
-  const lap = Math.round((race.progress - s) / track.length);
-  race.progress = s + lap * track.length;
-  if (race.progress < track.length - track.halfWidth) return;
+  const turns = Math.round((race.progress - s) / track.length);
+  race.progress = s + turns * track.length;
+  const target = race.lap * track.length;
+  if (race.progress < target - track.halfWidth) return;
   const t = crossedFinish(race, track, ox, oy);
   if (t < 0) return;
+  if (race.lap < track.laps) {
+    race.lap++;
+    return;
+  }
   race.finished = true;
   race.finishTicks = race.tick - 1 + t;
-  race.progress = track.length;
+  race.progress = target;
   ev.finished = true;
 }
 

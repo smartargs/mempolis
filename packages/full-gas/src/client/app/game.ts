@@ -136,7 +136,7 @@ export class Game {
     this.deps.effects.update(dt);
     this.render(running ? this.acc / STEP : 1, dt, running);
     const race = this.session.race;
-    this.deps.hud.update(race.finished ? race.finishTicks : race.tick, Math.hypot(race.car.vx, race.car.vy));
+    this.deps.hud.update(race.finished ? race.finishTicks : race.tick, Math.hypot(race.car.vx, race.car.vy), race.lap);
     requestAnimationFrame(this.frame);
   };
 
@@ -179,7 +179,12 @@ export class Game {
     if (!this.session.verifyReplay()) console.error('Replay mismatch', { live: finishTicks });
     const { previousTicks } = this.deps.personalBest.record(finishTicks, this.session.recordedInputs);
     this.deps.hud.setBest(this.deps.personalBest.finishTicks);
-    this.deps.overlays.showFinish({ finishTicks, previousBestTicks: previousTicks });
+    const ghost = this.session.ghost;
+    const author = this.deps.preferences.ghostChoice === 'author' && this.deps.opponents.hasAuthor;
+    this.deps.overlays.showFinish({
+      finishTicks, previousBestTicks: previousTicks,
+      ghost: ghost && { finishTicks: ghost.finishTicks, kind: author ? 'author' : 'best' },
+    });
   }
 
   private render(alpha: number, dt: number, running: boolean): void {

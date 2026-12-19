@@ -28,6 +28,21 @@ describe('custom circuit publication', () => {
     expect(publication({ ...claim, draft: moved }).record).not.toBe(publication(claim).record);
   });
 
+  it('preserves accented letters and publishes a normalized name without changing the saved lap', () => {
+    const data = publication({ ...claim, draft: { ...draft, name: '  Zu\u0308rich  Nord-7 ' } });
+    expect(data.name).toBe('Zürich Nord-7');
+    expect(data.run).toEqual(run);
+    expect(publication(JSON.parse(data.record))).toEqual(data);
+  });
+
+  it.each(['---', ' ', 'Lap.1', 'A/B', '<track>', 'A&B', 'Loop🏁', 'A\u200bB', 'A\u3164B', 'X\u202eY', 'A\u00a0B', 'A\uFEFF'])(
+    'blocks unsupported characters and empty names in %j', name => {
+      const bad = { ...draft, name };
+      expect(() => playable(bad)).toThrow();
+      expect(() => publication({ ...claim, draft: bad })).toThrow();
+    },
+  );
+
   it('accepts a straight with an extra anchor without a warning', () => {
     const oval = structuredClone(draft);
     oval.points.splice(2, 0, [20, 5]);

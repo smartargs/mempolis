@@ -1,20 +1,28 @@
 import { challengeGap, type LapChallenge } from '../../challenge.ts';
-import { TICK_RATE } from '../../sim/index.ts';
 import { formatSignedSeconds } from './dom.ts';
 
-/** Comparison with the best completed lap before this attempt. */
-export function finishGap(ticks: number, previous: number | null): { text: string; trend: 'better' | 'worse' | 'even' } {
-  if (previous === null) return { text: '', trend: 'even' };
-  const { text, trend } = formatSignedSeconds((ticks - previous) / TICK_RATE);
-  return { trend, text: trend === 'even' ? 'Matched best' : text + ' s vs best' };
-}
+type FinishComparison = ReturnType<typeof formatSignedSeconds> & { reference: string };
 
 /** Compare a challenge lap against the published ghost, with ties at displayed precision. */
-export function challengeResult(ticks: number, challenge: LapChallenge): ReturnType<typeof finishGap> {
-  const ms = challengeGap(ticks, challenge);
-  const seconds = (Math.abs(ms) / 1000).toFixed(3) + ' s';
-  if (!ms) return { text: 'Tied with ' + challenge.driver, trend: 'even' };
-  return ms < 0
-    ? { text: `You beat ${challenge.driver} by ${seconds}`, trend: 'better' }
-    : { text: `${seconds} behind ${challenge.driver}`, trend: 'worse' };
+export function challengeResult(ticks: number, target: LapChallenge): FinishComparison {
+  const { text, trend } = formatSignedSeconds(challengeGap(ticks, target) / 1000);
+  return { text: trend === 'even' ? 'Tied' : text + ' s', trend, reference: 'vs ' + target.driver };
+}
+
+/** Comparison with the best completed lap before this attempt. */
+export function finishGap(ticks: number, previous: number | null): FinishComparison {
+  if (previous === null) return { text: '', trend: 'even', reference: '' };
+  return challengeResult(ticks, { driver: 'best', finishTicks: previous });
+}
+
+/** Verified recording active when the player crossed the line. */
+export interface GhostBenchmark {
+  finishTicks: number;
+  kind: 'author' | 'best';
+}
+
+/** The player's gap to the selected ghost at the same precision as both displayed times. */
+export function ghostGap(ticks: number, ghost: GhostBenchmark): FinishComparison {
+  const driver = ghost.kind === 'author' ? 'author ghost' : 'your ghost';
+  return challengeResult(ticks, { driver, finishTicks: ghost.finishTicks });
 }

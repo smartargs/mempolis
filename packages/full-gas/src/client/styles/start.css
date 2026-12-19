@@ -47,6 +47,14 @@ body:has(#title:not(.hidden)) :is(.hud-top, .speedometer, #restart) {
   font-size: clamp(13px, 3.8vw, 16px);
 }
 
+#start-laps:not(:empty) {
+  margin-right: 12px;
+  padding-right: 12px;
+  border-right: 1px solid var(--line-strong);
+  font-weight: 700;
+  color: var(--green);
+}
+
 .start-controls kbd {
   font-size: 0.95em;
 }

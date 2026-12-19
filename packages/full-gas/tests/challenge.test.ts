@@ -23,8 +23,8 @@ describe('published lap challenges', () => {
 
   it('compares wins, ties and losses at displayed precision', () => {
     const lap = { driver: 'Nova', finishTicks: 1650.024 };
-    expect(challengeResult(1620, lap)).toEqual({ trend: 'better', text: 'You beat Nova by 0.500 s' });
-    expect(challengeResult(1650, lap)).toEqual({ trend: 'even', text: 'Tied with Nova' });
-    expect(challengeResult(1650.036, lap)).toEqual({ trend: 'worse', text: '0.001 s behind Nova' });
+    expect(challengeResult(1620, lap)).toEqual({ trend: 'better', text: '−0.500 s', reference: 'vs Nova' });
+    expect(challengeResult(1650, lap)).toEqual({ trend: 'even', text: 'Tied', reference: 'vs Nova' });
+    expect(challengeResult(1650.036, lap)).toEqual({ trend: 'worse', text: '+0.001 s', reference: 'vs Nova' });
   });
 });

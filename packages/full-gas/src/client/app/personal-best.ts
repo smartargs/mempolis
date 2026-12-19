@@ -1,3 +1,4 @@
+import { competitionWeek } from '../../competition.ts';
 import { decodeInputs, encodeInputs, rulesKey, type Track } from '../../sim/index.ts';
 import { GhostRun } from '../ghost/index.ts';
 import { base64ToBytes, bytesToBase64, loadBest, saveBest, type StoredBest } from '../storage/index.ts';
@@ -14,8 +15,8 @@ export class PersonalBest {
   private readonly key: string;
   private best: StoredBest | null;
 
-  constructor(private readonly track: Track) {
-    this.key = rulesKey(track);
+  constructor(private readonly track: Track, private readonly weekly = false, source: 'local' | 'published' = 'local') {
+    this.key = (source === 'published' ? 'published:' : '') + rulesKey(track);
     this.best = loadBest(this.key);
   }
 
@@ -39,8 +40,15 @@ export class PersonalBest {
   record(finishTicks: number, inputs: readonly number[]): RecordResult {
     const previousTicks = this.finishTicks;
     const isBest = previousTicks === null || finishTicks < previousTicks;
+    const savedAt = Date.now();
+    const key = 'weekly:' + rulesKey(this.track);
+    const week = this.weekly && loadBest(key);
+    const improved = this.weekly && (!week || competitionWeek(week.savedAt) !== competitionWeek(savedAt) || finishTicks < week.finishTicks);
+    if (!isBest && !improved) return { previousTicks, isBest };
+    const run = { finishTicks, inputs: bytesToBase64(encodeInputs(inputs)), savedAt };
+    if (improved) saveBest(key, run);
     if (isBest) {
-      this.best = { finishTicks, inputs: bytesToBase64(encodeInputs(inputs)), savedAt: Date.now() };
+      this.best = run;
       saveBest(this.key, this.best);
     }
     return { previousTicks, isBest };

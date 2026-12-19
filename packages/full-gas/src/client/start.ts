@@ -13,6 +13,8 @@ import type { CityTheme } from './theme/index.ts';
 export interface RaceOptions {
   track: Track;
   authorRun?: AuthorRun;
+  /** Keep a second personal best for the current UTC competition week. */
+  weekly?: boolean;
   /** Driver of the published author run for a challenge race. */
   challenger?: string;
   /** Destination of the finish screen’s Home button. */
@@ -24,7 +26,7 @@ export interface RaceOptions {
 }
 
 /** Start one full-screen race with the standard controls, timing displays and ghost selection. */
-export function startRace({ track, backdrop, cars, theme, version, authorRun, challenger, homeUrl = location.pathname }: RaceOptions): Game {
+export function startRace({ track, backdrop, cars, theme, version, authorRun, challenger, weekly, homeUrl = location.pathname }: RaceOptions): Game {
   mountScreen();
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const renderer = new Renderer(canvas, track, theme, backdrop, cars);
@@ -35,8 +37,8 @@ export function startRace({ track, backdrop, cars, theme, version, authorRun, ch
 
   const medals = medalsFor(track);
   if (!medals && !authorRun && preferences.ghostChoice === 'author') preferences.setGhostChoice('best', false);
-  const personalBest = new PersonalBest(track);
-  const hud = new Hud();
+  const personalBest = new PersonalBest(track, weekly, authorRun ? 'published' : 'local');
+  const hud = new Hud(track.laps);
   hud.setVersion(`v${version} · sim ${SIM_VERSION}`);
 
   const challenge = challenger && authorRun ? { driver: challenger, finishTicks: authorRun.finishTicks } : undefined;

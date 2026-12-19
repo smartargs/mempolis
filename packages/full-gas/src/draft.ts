@@ -1,4 +1,4 @@
-import { buildTrack, rulesKey, validateTrack, verifyLap, type Track } from './sim/index.ts';
+import { buildTrack, lapCount, rulesKey, TICK_RATE, validateTrack, verifyLap, type Track } from './sim/index.ts';
 import type { AuthorRun } from './medals/index.ts';
 
 /** Grid coordinates in driving order, starting at the shared finish stripe. */
@@ -8,11 +8,23 @@ export interface Draft {
   name: string;
   time: 'day' | 'night';
   surface?: 'city' | 'dirt';
+  laps?: number;
   points: Anchor[];
 }
 
 /** Limits shared by the editor, player and remote replay verifier. */
 export const GRID = { width: 32, height: 20, tile: 200, limit: 96 } as const;
+
+/** Validate public names while allowing older drafts to be opened for renaming. */
+export function trackNameIssue(value: string): string | null {
+  const name = value.normalize('NFC');
+  if (value.length > 32 || name.length > 32) return 'Use up to 32 characters.';
+  if (/[^\p{L}\p{Nd} -]|\p{Default_Ignorable_Code_Point}/u.test(name)) {
+    return 'Use only letters, numbers, spaces and hyphens.';
+  }
+  if (!/[\p{L}\p{Nd}]/u.test(name)) return 'Include at least one letter or number.';
+  return null;
+}
 
 /** Reject malformed imports and strip unrelated data before persistence. */
 export function parseDraft(value: unknown): Draft {
@@ -25,7 +37,8 @@ export function parseDraft(value: unknown): Draft {
   if (new Set(points.map(([x, y]) => y * GRID.width * 2 + x)).size !== points.length) {
     throw new Error('Each point must be unique. The circuit closes automatically.');
   }
-  return { name, time, surface, points };
+  const laps = lapCount((value as Draft).laps);
+  return laps === 1 ? { name, time, surface, points } : { name, time, surface, points, laps };
 }
 
 function relative({ points }: Draft): Anchor[] {
@@ -35,17 +48,20 @@ function relative({ points }: Draft): Anchor[] {
 /** Keep existing token IDs. Version 2 packs half-grid offsets into four decimal digits per point. */
 export function layoutOf(draft: Draft): string {
   const offsets = relative(draft);
-  const terrain = draft.surface === 'dirt' ? ['dirt'] : [];
-  if (offsets.length <= 24 && offsets.every(p => p.every(Number.isInteger))) return JSON.stringify([1, offsets, ...terrain]);
+  const options: (string | number)[] = draft.surface === 'dirt' ? ['dirt'] : [];
+  const laps = lapCount(draft.laps);
+  if (laps > 1) options.push(laps);
+  if (offsets.length <= 24 && offsets.every(p => p.every(Number.isInteger))) return JSON.stringify([1, offsets, ...options]);
   const stride = 4 * GRID.height;
   const packed = offsets.map(([x, y]) => (x + GRID.width) * 2 * stride + (y + GRID.height) * 2);
-  return JSON.stringify([2, packed, ...terrain]);
+  return JSON.stringify([2, packed, ...options]);
 }
 
 /** Build closed geometry for the editor even while a corner still needs work. */
 export function sketch(draft: Draft): Track {
   return buildTrack({
     id: 'custom-' + layoutOf(draft), name: draft.name.trim(), time: draft.time, surface: draft.surface ?? 'city', version: 1, width: 160,
+    laps: lapCount(draft.laps),
     points: relative(draft).map(([x, y]) => [x * GRID.tile, y * GRID.tile]),
   });
 }
@@ -53,7 +69,8 @@ export function sketch(draft: Draft): Track {
 /** Allow tight turns on a named loop with distinct routes through intersections. Publication also requires a verified lap. */
 export function playable(draft: Draft): Track {
   const clean = parseDraft(draft);
-  if (!clean.name.trim()) throw new Error('Give your track a name.');
+  const problem = trackNameIssue(clean.name);
+  if (problem) throw new Error(problem);
   if (clean.points.length < 4) throw new Error('Place at least four points to make a loop.');
   for (const [i, [x, y]] of clean.points.entries()) {
     const [a, b] = clean.points[(i + 1) % clean.points.length];
@@ -64,13 +81,16 @@ export function playable(draft: Draft): Track {
   return track;
 }
 
+/** The current verifier and leaderboard accept up to five minutes for the entire race. */
+export const MAX_RACE_TICKS = 5 * 60 * TICK_RATE;
+
 /** Validate the bounded recording against this exact layout and simulation. */
 export function authorLap(track: Track, value: unknown): AuthorRun {
   const { inputs, finishTicks } = (value ?? {}) as AuthorRun;
   if (typeof inputs !== 'string' || inputs.length > 7500 || !Number.isFinite(finishTicks)) throw new Error('Invalid lap.');
   const bytes = Uint8Array.from(atob(inputs), c => c.charCodeAt(0));
   const ticks = bytes.reduce((n, b) => n + (b & 63) + 1, 0);
-  if (ticks > 18000 || !verifyLap(track, { rules: rulesKey(track), finishTicks, inputs: bytes })) {
+  if (ticks > MAX_RACE_TICKS || !verifyLap(track, { rules: rulesKey(track), finishTicks, inputs: bytes })) {
     throw new Error('The recording does not finish this circuit.');
   }
   return { inputs, finishTicks };
@@ -83,10 +103,10 @@ export interface Publication { layout: string; name: string; record: string; dra
 export function publication(value: unknown): Publication {
   const request = value as { draft: unknown; run: unknown; rules: unknown };
   const draft = parseDraft(request.draft);
-  draft.name = draft.name.trim();
   const track = playable(draft);
+  draft.name = draft.name.normalize('NFC').trim().replace(/ +/g, ' ');
   const rules = rulesKey(track);
-  if (request.rules !== rules) throw new Error('Drive a lap under the current rules.');
+  if (request.rules !== rules) throw new Error('Drive a full race under the current rules.');
   const run = authorLap(track, request.run);
   const record = JSON.stringify({ draft, rules, run });
   if (new TextEncoder().encode(record).length > 8192) throw new Error('Recording too large.');

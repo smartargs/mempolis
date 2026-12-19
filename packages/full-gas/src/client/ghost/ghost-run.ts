@@ -10,6 +10,7 @@ export class GhostRun {
   private constructor(
     private readonly track: Track,
     private readonly inputs: Uint8Array,
+    readonly finishTicks: number,
   ) {
     this.race = createRace(track);
     this.history.capture(this.race.car);
@@ -19,7 +20,7 @@ export class GhostRun {
   static fromRecording(track: Track, inputs: Uint8Array, finishTicks: number): GhostRun | null {
     const check = runReplay(track, inputs);
     if (!check.finished || check.finishTicks !== finishTicks) return null;
-    return new GhostRun(track, inputs);
+    return new GhostRun(track, inputs, check.finishTicks);
   }
 
   /** Returns the ghost to the start line. */
