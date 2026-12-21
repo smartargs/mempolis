@@ -20,12 +20,13 @@ import io.neow3j.devpack.constants.NeoStandard;
 import io.neow3j.devpack.contracts.ContractManagement;
 import io.neow3j.devpack.contracts.CryptoLib;
 import io.neow3j.devpack.contracts.StdLib;
+import io.neow3j.devpack.events.Event1Arg;
 import io.neow3j.devpack.events.Event4Args;
 
 /**
- * An indivisible circuit NFT. Only the deployment owner can update the code.
+ * An indivisible circuit NFT. Only the deployment owner can update the code and replace the verifier's key.
  * The verifier can attest author laps but cannot mint for a wallet without its witness.
- * Ownership transfers leave the first creator and the racing data unchanged.
+ * A wallet can mint five circuits a week. Ownership transfers leave the first creator and the racing data unchanged.
  */
 @DisplayName("FullGasTracks")
 @SupportedStandard(neoStandard = NeoStandard.NEP_11)
@@ -50,10 +51,17 @@ public class FullGasTracks {
     private static final int INDEX = 10;
     private static final int MINT_WEEK = 11;
     private static final int ELIGIBLE = 12;
+    private static final int QUOTA = 13;
+    private static final int MINTS_PER_WEEK = 5;
+    private static final int QUOTA_BASE = 16;
 
     @DisplayName("Transfer")
     @EventParameterNames({"from", "to", "amount", "tokenId"})
     private static Event4Args<Hash160, Hash160, Integer, ByteString> onTransfer;
+
+    @DisplayName("GateChanged")
+    @EventParameterNames({"gate"})
+    private static Event1Arg<ECPoint> onGateChanged;
 
     /** Deploy with the update owner and the verifier's compressed P-256 public key. */
     @OnDeployment
@@ -63,9 +71,7 @@ public class FullGasTracks {
         Object[] args = (Object[]) data;
         if (args.length != 2) Helper.abort("FG: bad deploy data");
         checkWallet((Hash160) args[0]);
-        if (args[1] == null || !ECPoint.isValid(args[1])) Helper.abort("FG: bad verifier");
-        int first = ((ByteString) args[1]).get(0);
-        if (first != 2 && first != 3) Helper.abort("FG: bad verifier");
+        checkVerifier(args[1]);
         StorageContext ctx = Storage.getStorageContext();
         Storage.put(ctx, ADMIN, (Hash160) args[0]);
         Storage.put(ctx, VERIFIER, (ByteString) args[1]);
@@ -76,6 +82,15 @@ public class FullGasTracks {
         firstCall();
         if (!Runtime.checkWitness(getOwner())) Helper.abort("FG: not owner");
         new ContractManagement().update(nef, manifest, data);
+    }
+
+    /** Replace the verifier's compressed P-256 key, so proofs from the old one stop working. Owner only. */
+    public static void setGate(ECPoint gate) {
+        firstCall();
+        if (!Runtime.checkWitness(getOwner())) Helper.abort("FG: not owner");
+        checkVerifier(gate);
+        Storage.put(Storage.getStorageContext(), VERIFIER, gate.toByteString());
+        onGateChanged.fire(gate);
     }
 
     /** Mint the verified circuit once, with its canonical layout hash as token id. */
@@ -98,6 +113,7 @@ public class FullGasTracks {
         StorageContext ctx = Storage.getStorageContext();
         int number = totalSupply() + 1;
         int week = (Runtime.getTime() - 345600000) / 604800000;
+        useQuota(ctx, creator, week);
         if (Storage.getIntOrZero(ctx, MINT_WEEK) != week) {
             Storage.put(ctx, MINT_WEEK, week);
             Storage.put(ctx, ELIGIBLE, number == 1 ? 1 : number - 1);
@@ -112,9 +128,11 @@ public class FullGasTracks {
         return id;
     }
 
-    /** Transfer the NFT without changing its layout, author or recording. */
+    /**
+     * Transfer the NFT without changing its layout, author or recording. One transaction can read the registry and
+     * move several circuits, because all state is final before the recipient is called.
+     */
     public static boolean transfer(Hash160 to, ByteString tokenId, Object data) {
-        firstCall();
         checkWallet(to);
         Hash160 from = ownerOf(tokenId);
         if (from == null || !Runtime.checkWitness(from)) return false;
@@ -137,6 +155,20 @@ public class FullGasTracks {
 
     private static void checkWallet(Hash160 wallet) {
         if (wallet == null || !Hash160.isValid(wallet) || wallet.isZero()) Helper.abort("FG: bad wallet");
+    }
+
+    private static void checkVerifier(Object key) {
+        if (key == null || !ECPoint.isValid(key)) Helper.abort("FG: bad verifier");
+        int first = ((ByteString) key).get(0);
+        if (first != 2 && first != 3) Helper.abort("FG: bad verifier");
+    }
+
+    private static void useQuota(StorageContext ctx, Hash160 creator, int week) {
+        StorageMap quotas = new StorageMap(ctx, QUOTA);
+        int used = quotas.getIntOrZero(creator);
+        if (used / QUOTA_BASE != week) used = week * QUOTA_BASE;
+        if (used % QUOTA_BASE >= MINTS_PER_WEEK) Helper.abort("FG: weekly limit");
+        quotas.put(creator, used + 1);
     }
 
     private static void assign(StorageContext ctx, Hash160 to, ByteString id) {

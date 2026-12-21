@@ -227,18 +227,6 @@ public class CompetitionTest {
         assertThat(read(board, "weekTrack", integer(week)).getValue()).isNull();
     }
 
-    private static void advanceWeek(SmartContract contest, int previous) throws Exception {
-        for (int attempt = 0; attempt < 4; attempt++) {
-            if (read(contest, "currentWeek").getInteger().intValueExact() != previous) return;
-            try {
-                node.fastForward(604800, 1);
-            } catch (Exception e) {
-                if (!e.getMessage().contains("Inventory already exists")) throw e;
-            }
-        }
-        assertThat(read(contest, "currentWeek").getInteger().intValueExact()).isEqualTo(previous + 1);
-    }
-
     @Test
     @Order(Integer.MAX_VALUE - 1)
     @DisplayName("An eight-track catalogue cycles in publication order and waits eight weeks before a repeat")
@@ -248,12 +236,13 @@ public class CompetitionTest {
         var contest = deploy(FullGasLeaderboard.class, sender, array(wallet(owner), hash160(registry.getScriptHash())), rpc);
         for (int i = 0; i < 8; i++) {
             var route = layout + i;
-            var proof = sign(registry, alice, hash(route), hash("Route"), hash(record));
-            assertHalted(send(registry, "mint", alice, wallet(alice), string(route), string("Route"), string(record), proof), rpc);
+            var author = i < 4 ? alice : bob;
+            var proof = sign(registry, author, hash(route), hash("Route"), hash(record));
+            assertHalted(send(registry, "mint", author, wallet(author), string(route), string("Route"), string(record), proof), rpc);
         }
         int first = read(contest, "currentWeek").getInteger().intValueExact();
         for (int i = 0; i <= 8; i++) {
-            if (i > 0) advanceWeek(contest, first + i - 1);
+            if (i > 0) WeekClock.advance(node, contest, first + i - 1);
             assertThat(read(contest, "currentTrack").getByteArray()).isEqualTo(hash(layout + (i % 8)));
             assertHalted(send(contest, "openWeek", alice), rpc);
             assertThat(read(contest, "weekTrack", integer(first + i)).getByteArray()).isEqualTo(hash(layout + (i % 8)));
@@ -275,7 +264,7 @@ public class CompetitionTest {
         post(contest, alice, 9999, "first", 3);
         post(contest, bob, 9999, "tie", 3);
         int prior = week;
-        advanceWeek(contest, prior);
+        WeekClock.advance(node, contest, prior);
         week = read(contest, "currentWeek").getInteger().intValueExact();
         assertThat(week).isEqualTo(prior + 1);
         assertThat(read(contest, "winner", integer(prior)).getByteArray()).isEqualTo(alice.getScriptHash().toLittleEndianArray());

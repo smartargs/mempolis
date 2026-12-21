@@ -71,17 +71,17 @@ public class TrackSetupTest {
     }
 
     @Test
-    @DisplayName("Only mint, transfer, deployment and update are declared writable")
+    @DisplayName("Only mint, transfer, deployment and the owner methods are declared writable")
     void manifest() throws Throwable {
         ContractManifest manifest = chain.tracks.getManifest();
         assertThat(manifest.getSupportedStandards()).containsExactly("NEP-11");
         var methods = manifest.getAbi().getMethods();
         assertThat(methods).filteredOn(m -> !m.isSafe()).extracting(ContractMethod::getName)
-                .containsExactlyInAnyOrder("_deploy", "update", "mint", "transfer");
+                .containsExactlyInAnyOrder("_deploy", "update", "setGate", "mint", "transfer");
         assertThat(methods).filteredOn(ContractMethod::isSafe).extracting(ContractMethod::getName)
                 .containsExactlyInAnyOrder("getOwner", "getGate", "symbol", "decimals", "totalSupply", "weeklySupply",
                         "balanceOf", "tokens", "tokensOf", "tokenAt", "ownerOf", "properties");
-        assertThat(manifest.getAbi().getEvents()).extracting(e -> e.getName()).containsExactly("Transfer");
+        assertThat(manifest.getAbi().getEvents()).extracting(e -> e.getName()).containsExactlyInAnyOrder("Transfer", "GateChanged");
     }
 
     @Test
@@ -110,6 +110,27 @@ public class TrackSetupTest {
     private static void assertRoles() throws Exception {
         assertThat(read(chain.tracks, "getOwner").getByteArray()).isEqualTo(chain.owner.getScriptHash().toLittleEndianArray());
         assertThat(read(chain.tracks, "getGate").getByteArray()).isEqualTo(chain.verifier.getPublicKey().getEncoded(true));
+    }
+
+    @Test
+    @DisplayName("Only the owner replaces the verifier, and proofs from the old key stop working")
+    void replaceVerifier() throws Throwable {
+        SmartContract fresh = TestHelper.deploy(FullGasTracks.class, TestHelper.fundedAccount(chain.rpc, ext),
+                ownerAndGate(chain.owner.getScriptHash(), chain.verifier), chain.rpc);
+        var next = Account.create().getECKeyPair();
+        var key = publicKey(next.getPublicKey().getEncoded(true));
+        assertAborted(send(fresh, "setGate", chain.creator, key), "FG: not owner", chain.rpc);
+        assertAborted(send(fresh, "setGate", chain.owner, any(null)), "FG: bad verifier", chain.rpc);
+        assertAborted(send(fresh, "setGate", chain.owner, byteArray(new byte[33])), "FG: bad verifier", chain.rpc);
+        assertThat(read(fresh, "getGate").getByteArray()).isEqualTo(chain.verifier.getPublicKey().getEncoded(true));
+        var changed = assertHalted(send(fresh, "setGate", chain.owner, key), chain.rpc);
+        assertThat(changed.getNotifications().get(0).getEventName()).isEqualTo("GateChanged");
+        Circuit track = circuit(23);
+        long network = chain.rpc.getNetworkMagic();
+        var old = TrackFixture.proof(track, chain.creator, fresh.getScriptHash(), network, chain.verifier);
+        assertAborted(send(fresh, "mint", chain.creator, track.args(chain.creator, old)), "FG: bad proof", chain.rpc);
+        var current = TrackFixture.proof(track, chain.creator, fresh.getScriptHash(), network, next);
+        assertHalted(send(fresh, "mint", chain.creator, track.args(chain.creator, current)), chain.rpc);
     }
 
     @Test

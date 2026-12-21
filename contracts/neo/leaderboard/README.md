@@ -8,7 +8,7 @@ Every circuit has a permanent top ten, with one best time per wallet. Regular su
 
 ## Competition rules
 
-Monday at 00:00 UTC starts a fresh leaderboard. Tracks rotate in mint order. The first mint is eligible immediately. Later mints join the pool on Monday. When eight or more tracks are eligible, a circuit must wait eight weeks before returning.
+Monday at 00:00 UTC starts a fresh leaderboard. Tracks rotate in mint order. The first mint is eligible immediately. Later mints join the pool on Monday. The rotation skips benched tracks and selects the first circuit that has waited at least eight weeks or has never appeared. If every available circuit appeared within the last seven weeks, the one that rested longest returns early. A week can open as long as one eligible circuit is available.
 
 Anyone can call `openWeek()` to record the selection. The first accepted result also opens it. A week with neither call has no recorded appearance and does not advance the rotation.
 
@@ -20,6 +20,20 @@ Anyone can call `openWeek()` to record the selection. The first accepted result 
 | More than 20% slower | A place on the weekly table |
 
 A driver can improve one medal per week. Equal times favor the first accepted entry. When the week closes, the fastest driver keeps the trophy. Ownership of a circuit has no bearing on the driver's results.
+
+## Moderation
+
+The owner can act on spam and forged results. Each action emits an event. The owner cannot add or change a time, and a voided replay stays used.
+
+| Method | Effect |
+| --- | --- |
+| `benchTracks(first, last, benched)` | Excludes or reinstates up to 64 consecutive mint numbers per call. An opened week stays fixed and records stay open. |
+| `voidLap(driver, week)` | Removes the weekly result and medal. The next driver moves up and takes the trophy if the winner was removed. |
+| `voidScore(driver, id)` | Removes the current permanent best and restores the driver's next eligible time in its original submission order. Weekly standings and medals stay unchanged. |
+
+If a result leads both tables, use both void methods to remove it from both. A removed weekly result cannot replace a faster permanent time. The circuit counts a driver while they have a permanent time or any weekly result. Its author target clears only when the last weekly result across all appearances is removed.
+
+The contract stores a weekly entry per circuit, driver and week, plus earlier times for record recovery. Recovery starts with submissions made under this version. Apply the upgrade before the first results are published.
 
 ## Local checks
 
@@ -37,6 +51,7 @@ Run `./deploy.sh testnet full-gas --verifier <public key> --dry-run` to price bo
 | --- | --- |
 | `currentWeek()`, `currentTrack()` | Week number since Monday 5 January 1970 UTC and the current token ID, if any |
 | `weekTrack(week)`, `winner(week)` | Recorded circuit and the completed week's winning wallet |
+| `isBenched(number)` | Whether the mint number is excluded from upcoming selections |
 | `records(id)` | Ten fastest drivers across all weeks and ordinary races |
 | `trackBest(id, driver)` | Permanent personal best in milliseconds, or zero |
 | `weekly(week)` | Top ten wallets and their best times in milliseconds |

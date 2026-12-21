@@ -216,15 +216,32 @@ public class TrackOwnershipTest {
     }
 
     @Test
-    @DisplayName("A second transfer in one transaction cancels both transfers")
-    void singleTransferPerInvocation() throws Throwable {
-        Circuit track = circuit(17);
-        chain.mint(track, author);
-        List<ContractParameter> params = List.of(hash160(to), track.token(), any(null));
-        assertAborted(sendTwice(chain.rpc, chain.tracks, "transfer", params, params,
-                AccountSigner.calledByEntry(author)), "FG: re-entry", chain.rpc);
-        chain.assertHoldings(from, track);
-        chain.assertHoldings(to);
+    @DisplayName("One transaction can move two circuits, and a circuit already sent away cannot be sent again")
+    void batchTransfer() throws Throwable {
+        Circuit first = circuit(17), second = circuit(35);
+        chain.mint(first, author);
+        chain.mint(second, author);
+        var signer = AccountSigner.calledByEntry(author);
+        var repeated = assertHalted(sendTwice(chain.rpc, chain.tracks, "transfer",
+                List.of(hash160(to), first.token(), any(null)), List.of(hash160(from), first.token(), any(null)), signer), chain.rpc);
+        assertThat(repeated.getStack().get(1).getBoolean()).isFalse();
+        chain.assertHoldings(to, first);
+        Circuit third = circuit(36);
+        chain.mint(third, author);
+        assertHalted(sendTwice(chain.rpc, chain.tracks, "transfer", List.of(hash160(to), second.token(), any(null)),
+                List.of(hash160(to), third.token(), any(null)), signer), chain.rpc);
+        chain.assertHoldings(from);
+        chain.assertHoldings(to, first, second, third);
+    }
+
+    @Test
+    @DisplayName("A wallet mints at most five circuits a week without limiting anyone else")
+    void weeklyLimit() throws Throwable {
+        for (int i = 0; i < 5; i++) chain.mint(circuit(40 + i), author);
+        Circuit sixth = circuit(45);
+        assertAborted(send(chain.tracks, "mint", author, chain.mintArgs(sixth, author)), "FG: weekly limit", chain.rpc);
+        assertThat(read(chain.tracks, "balanceOf", hash160(from)).getInteger()).isEqualTo(BigInteger.valueOf(5));
+        chain.mint(sixth, fundedAccount(chain.rpc, ext));
     }
 
     @Test

@@ -19,12 +19,14 @@ import io.neow3j.devpack.contracts.ContractManagement;
 import io.neow3j.devpack.contracts.CryptoLib;
 import io.neow3j.devpack.contracts.StdLib;
 import io.neow3j.devpack.events.Event2Args;
+import io.neow3j.devpack.events.Event3Args;
 import io.neow3j.devpack.events.Event4Args;
 import io.neow3j.devpack.events.Event5Args;
 
 /**
  * Weekly competition for one FullGasTracks registry. Its verifier attests laps.
- * Drivers must witness their own submissions. Only the owner can replace the code.
+ * Drivers must witness their own submissions. The owner can replace the code, bench circuits from the rotation and
+ * void a published time, which also takes back its medal. The owner cannot add or change a time.
  */
 @DisplayName("FullGasLeaderboard")
 @ContractSourceCode("https://github.com/smartargs/mempolis")
@@ -38,10 +40,6 @@ import io.neow3j.devpack.events.Event5Args;
 public class FullGasLeaderboard {
     private static final int ADMIN = 1;
     private static final int TRACKS = 2;
-    private static final int CURSOR = 3;
-    private static final int FEATURE = 4;
-    private static final int LAST = 5;
-    private static final int APPEARANCES = 6;
     private static final int TARGET = 7;
     private static final int USED = 8;
     private static final int FIRST = 9;
@@ -58,6 +56,18 @@ public class FullGasLeaderboard {
     @DisplayName("Score")
     @EventParameterNames({"tokenId", "driver", "milliseconds", "replayHash"})
     private static Event4Args<ByteString, Hash160, Integer, ByteString> scored;
+
+    @DisplayName("Benched")
+    @EventParameterNames({"first", "last", "benched"})
+    private static Event3Args<Integer, Integer, Boolean> onBenched;
+
+    @DisplayName("LapVoided")
+    @EventParameterNames({"week", "driver"})
+    private static Event2Args<Integer, Hash160> onLapVoided;
+
+    @DisplayName("ScoreVoided")
+    @EventParameterNames({"tokenId", "driver"})
+    private static Event2Args<ByteString, Hash160> onScoreVoided;
 
     /** Deploy with the update owner and the track registry's script hash. */
     @OnDeployment
@@ -81,12 +91,71 @@ public class FullGasLeaderboard {
         if (wallet == null || !Hash160.isValid(wallet) || wallet.isZero()) Helper.abort("LB: bad account");
     }
 
-    /** Replace code with the deployment owner's authorization. */
-    public static void update(ByteString nef, String manifest, Object data) {
+    private static void owned() {
         firstCall();
         if (!Runtime.checkWitness(getOwner())) Helper.abort("LB: not owner");
+    }
+
+    private static int integer(int value) {
+        return new ByteString(value).toInt();
+    }
+
+    /** Replace code with the deployment owner's authorization. */
+    public static void update(ByteString nef, String manifest, Object data) {
+        owned();
         new ContractManagement().update(nef, manifest, data);
     }
+
+    /** Keep the circuits minted from {@code first} to {@code last} out of later weeks, or let them back in. Owner only. */
+    public static void benchTracks(int first, int last, boolean benched) {
+        owned();
+        first = integer(first);
+        last = integer(last);
+        if (first < 1 || last < first || last - first >= Bench.MAX_RANGE || Rotation.token(getTracks(), last) == null) {
+            Helper.abort("LB: bad range");
+        }
+        Bench.set(first, last, benched);
+        onBenched.fire(first, last, benched);
+    }
+
+    /** Remove a wallet's result of one week with its medal. Owner only. Its replay stays used. */
+    public static void voidLap(Hash160 driver, int week) {
+        owned();
+        check(driver);
+        week = integer(week);
+        int lap = Standings.time(week, driver);
+        if (lap == 0) Helper.abort("LB: no result");
+        StorageContext ctx = Storage.getStorageContext();
+        ByteString id = weekTrack(week);
+        StorageMap targets = new StorageMap(ctx, TARGET);
+        Voids.lap(ctx, week, id, driver, lap, targets.getIntOrZero(id));
+        Hash160 leader = Voids.weekLeader(week);
+        StorageMap first = new StorageMap(ctx, FIRST);
+        StorageMap fastest = new StorageMap(ctx, FASTEST);
+        if (leader == null) {
+            first.delete(week);
+            fastest.delete(week);
+            if (!History.hasWeekly(id)) targets.delete(id);
+        } else {
+            first.put(week, leader);
+            fastest.put(week, Standings.time(week, leader));
+        }
+        onLapVoided.fire(week, driver);
+    }
+
+    /** Void the current permanent best and restore the next time. Weekly results and medals stay. Owner only. */
+    public static void voidScore(Hash160 driver, ByteString id) {
+        owned();
+        check(driver);
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        if (Standings.personal(id, driver) == 0) Helper.abort("LB: no result");
+        Voids.score(Storage.getStorageContext(), id, driver);
+        onScoreVoided.fire(id, driver);
+    }
+
+    /** Whether the circuit with this mint number is kept out of the rotation. */
+    @Safe
+    public static boolean isBenched(int number) { return Bench.contains(integer(number)); }
 
     /** Account authorized to update this contract. */
     @Safe
@@ -103,25 +172,7 @@ public class FullGasLeaderboard {
     /** Permanent circuit of an opened competition, or null. */
     @Safe
     public static ByteString weekTrack(int week) {
-        return new StorageMap(Storage.getReadOnlyContext(), FEATURE).get(week);
-    }
-
-    private static int next(int week) {
-        int count = (int) Contract.call(getTracks(), "weeklySupply", CallFlags.ReadOnly, new Object[]{});
-        if (count == 0) return 0;
-        StorageContext ctx = Storage.getReadOnlyContext();
-        StorageMap last = new StorageMap(ctx, LAST);
-        int index = Storage.getIntOrZero(ctx, CURSOR);
-        for (int i = 0; i < 8; i++) {
-            index = index % count + 1;
-            if (count < 8 || week - last.getIntOrZero(index) >= 8) return index;
-        }
-        return 0;
-    }
-
-    private static ByteString token(int index) {
-        if (index == 0) return null;
-        return (ByteString) Contract.call(getTracks(), "tokenAt", CallFlags.ReadOnly, new Object[]{index});
+        return Rotation.featured(integer(week));
     }
 
     /** This week's circuit, including the next eligible circuit before opening. */
@@ -129,17 +180,8 @@ public class FullGasLeaderboard {
     public static ByteString currentTrack() {
         int week = currentWeek();
         ByteString id = weekTrack(week);
-        if (id == null) return token(next(week));
+        if (id == null) return Rotation.token(getTracks(), Rotation.next(getTracks(), week));
         return id;
-    }
-
-    private static void pin(int week, int index, ByteString id) {
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, CURSOR, index);
-        new StorageMap(ctx, FEATURE).put(week, id);
-        new StorageMap(ctx, LAST).put(index, week);
-        StorageMap count = new StorageMap(ctx, APPEARANCES);
-        count.put(id, count.getIntOrZero(id) + 1);
     }
 
     /** Anyone can pin the next circuit on Monday, even before the first lap. */
@@ -148,10 +190,10 @@ public class FullGasLeaderboard {
         int week = currentWeek();
         ByteString id = weekTrack(week);
         if (id == null) {
-            int index = next(week);
-            id = token(index);
+            int index = Rotation.next(getTracks(), week);
+            id = Rotation.token(getTracks(), index);
             if (id == null) Helper.abort("LB: no tracks");
-            pin(week, index, id);
+            Rotation.pin(week, index, id);
             featured.fire(week, id);
         }
         return id;
@@ -180,14 +222,17 @@ public class FullGasLeaderboard {
         firstCall();
         check(driver);
         if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+        week = integer(week);
+        target = integer(target);
+        lap = integer(lap);
         if (week != currentWeek()) Helper.abort("LB: wrong week");
         if (id == null || id.length() != 32 || replay == null || replay.length() != 32) Helper.abort("LB: bad hash");
         if (target < 1 || target > 300000 || lap < 1 || lap > 300000) Helper.abort("LB: bad time");
         ByteString active = weekTrack(week);
         int index = 0;
         if (active == null) {
-            index = next(week);
-            active = token(index);
+            index = Rotation.next(getTracks(), week);
+            active = Rotation.token(getTracks(), index);
         }
         if (active == null || !active.equals(id)) Helper.abort("LB: wrong track");
         StorageContext ctx = Storage.getStorageContext();
@@ -200,7 +245,7 @@ public class FullGasLeaderboard {
         StorageMap used = new StorageMap(ctx, USED);
         if (used.get(key) != null) Helper.abort("LB: duplicate lap");
         verify(driver, week, id, target, lap, replay, proof);
-        if (index > 0) pin(week, index, id);
+        if (index > 0) Rotation.pin(week, index, id);
         used.put(key, 1);
         if (prior == 0) targets.put(id, target);
         Standings.save(week, id, driver, old, lap, target);
@@ -220,6 +265,7 @@ public class FullGasLeaderboard {
         check(driver);
         if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
         if (id == null || id.length() != 32 || replay == null || replay.length() != 32) Helper.abort("LB: bad hash");
+        lap = integer(lap);
         if (lap < 1 || lap > 300000) Helper.abort("LB: bad time");
         int old = Standings.personal(id, driver);
         if (old > 0 && lap >= old) Helper.abort("LB: no improvement");
@@ -252,7 +298,7 @@ public class FullGasLeaderboard {
     @Safe
     public static Hash160 winner(int week) {
         if (week >= currentWeek()) return null;
-        return new StorageMap(Storage.getReadOnlyContext(), FIRST).getHash160(week);
+        return new StorageMap(Storage.getReadOnlyContext(), FIRST).getHash160(integer(week));
     }
 
     /** Personal weekly time in milliseconds or zero. */
@@ -273,7 +319,7 @@ public class FullGasLeaderboard {
     @Safe
     public static Object[] trackStats(ByteString id) {
         if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
-        return Standings.stats(id, new StorageMap(Storage.getReadOnlyContext(), APPEARANCES).getIntOrZero(id));
+        return Standings.stats(id, Rotation.appearances(id));
     }
 
     /** Ten fastest verified laps, ordered by time then submission order. */

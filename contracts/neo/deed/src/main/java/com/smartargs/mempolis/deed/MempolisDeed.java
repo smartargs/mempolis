@@ -208,6 +208,27 @@ public class MempolisDeed {
     }
 
     /**
+     * Moves the free queue past up to {@code places} taken lots at its front. Anyone can call it, so a long run of
+     * chosen lots can be passed in several cheap steps instead of by one expensive free claim. It hands out nothing.
+     *
+     * @param places how many places to look at, 1 to 200
+     * @return how many places were passed
+     */
+    public static int skipTaken(int places) {
+        requireFirstCall();
+        if (places < 1 || places > MAX_BATCH) Helper.abort("DD: bad batch");
+        StorageContext ctx = Storage.getStorageContext();
+        int start = Storage.getIntOrZero(ctx, Keys.QUEUE_NEXT), length = queueLength();
+        int end = start + places < length ? start + places : length;
+        int place = start;
+        while (place < end && claimOn(queueAt(place + 1)) != 0) place++;
+        if (place == start) Helper.abort("DD: nothing to skip");
+
+        Storage.put(ctx, Keys.QUEUE_NEXT, place);
+        return place - start;
+    }
+
+    /**
      * Takes GAS for a newcomer claim, a chosen claim or a change of house style, as {@code data} says, and forwards it
      * to the treasury. The amount must equal the price exactly.
      *

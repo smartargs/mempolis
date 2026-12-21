@@ -5,7 +5,7 @@ neow3j contracts, one Gradle module per contract, with shared test code in `test
 ## Design
 
 - **Owner updates, nothing else.** Each contract has an owner-only `update(nef, manifest, data)`. No `destroy`, no pause. `_deploy` returns early when `update` is true, so an update can never reset the owner.
-- **One privileged role at most**, set at deploy. Give it the smallest possible power and say in the class Javadoc what it can do. Never add a method that touches a holder's balance or number. The guestbook's gate key is the one approved exception: it signs vouchers on an always-online server, which a multi-sig owner cannot, and it can only approve wallets.
+- **One privileged role at most**, set at deploy. Give it the smallest possible power and say in the class Javadoc what it can do. Never add a method that touches a holder's balance or number. The guestbook's gate key is the one approved exception: it signs vouchers on an always-online server, which a multi-sig owner cannot, and it can only approve wallets. The track verifier's key is the same kind of role. The leaderboard owner can void a forged time with its medal, but never add or change one.
 - **Least authority.** List only the `@Permission` entries that are used, naming the native contract and the method, as narrowly as it works.
 - **No funds unless that is the contract's job.** Without an `@OnNEP17Payment` method, transfers fault instead of stranding. When a contract does take payments, check the calling token's hash, and handle the `from == null` case.
 - **The contract's value must not hang on grindable randomness.** `Runtime.getRandom()` can be ground by a transaction script.
@@ -14,7 +14,7 @@ neow3j contracts, one Gradle module per contract, with shared test code in `test
 
 - Take the principal as an explicit parameter and `Runtime.checkWitness` it. Never infer it from `Runtime.getCallingScriptHash()`.
 - Every `Hash160` argument: `x == null || !Hash160.isValid(x) || x.isZero()` aborts. Check null first, because `isValid(null)` faults inside the VM and loses your message. This includes deploy data, which arrives as `Object`, and read methods.
-- Guard every state-changing method with `Runtime.getInvocationCounter() != 1`.
+- Guard every state-changing method with `Runtime.getInvocationCounter() != 1`. The one exception is `transfer` of a tradable NFT, which marketplaces batch; it must finish its state before it calls the recipient.
 - Validate everything, then write state, then fire the event, then call out. Never call out before state is final.
 - Revert with `Helper.abort("XX: reason")`, using one short prefix per contract. Never Java `assert` or `throw`: they are catchable and cost more.
 - Read methods are `@Safe` and use `Storage.getReadOnlyContext()`.
@@ -29,6 +29,7 @@ neow3j contracts, one Gradle module per contract, with shared test code in `test
 
 - `src/main` is Java 8 bytecode, `src/test` is 17. Do not tidy the split in the root `build.gradle.kts`.
 - `compileJava` passing does not mean it compiles to NeoVM. Run `neow3jCompile`.
+- Parameter types are not enforced. An `int` can arrive as padded bytes that compare equal but form another storage key, so turn it into a plain integer (`new ByteString(value).toInt()`) before using it as a key.
 - `int` is arbitrary precision at runtime. There are no floats and no wrap-around.
 - `new` on a `@Struct` leaves its fields VM-null. Set every field. Append struct fields, never reorder them.
 - Cast a deserialized array to `Object[]`. Do not cast a value returned by `Contract.call` to a struct.

@@ -11,21 +11,21 @@ import io.neow3j.devpack.constants.FindOptions;
 import io.neow3j.devpack.contracts.StdLib;
 
 final class Standings {
-    private static final int TIME = 20;
-    private static final int ORDER = 21;
-    private static final int WEEKLY = 22;
+    static final int TIME = 20;
+    static final int ORDER = 21;
+    static final int WEEKLY = 22;
     private static final int OVERALL = 23;
     private static final int TOTAL = 24;
     private static final int GOLD = 25;
     private static final int SILVER = 26;
-    private static final int SEEN = 27;
-    private static final int DRIVERS = 28;
-    private static final int RECORD = 29;
-    private static final int HOLDER = 30;
+    static final int SEEN = 27;
+    static final int DRIVERS = 28;
+    static final int RECORD = 29;
+    static final int HOLDER = 30;
     private static final int SEQUENCE = 31;
-    private static final int CIRCUIT = 32;
-    private static final int PERSONAL = 33;
-    private static final int POSITION = 34;
+    static final int CIRCUIT = 32;
+    static final int PERSONAL = 33;
+    static final int POSITION = 34;
     private static final int COUNTER = 35;
 
     static ByteString digits(int value) {
@@ -62,7 +62,7 @@ final class Standings {
         return digits(9999999 - total).concat(digits(9999999 - gold)).concat(digits(9999999 - silver)).concat(driver);
     }
 
-    private static void upgrade(StorageContext ctx, ByteString key, int before, int after) {
+    static void regrade(StorageContext ctx, ByteString key, int before, int after) {
         StorageMap totals = new StorageMap(ctx, TOTAL);
         StorageMap golds = new StorageMap(ctx, GOLD);
         StorageMap silvers = new StorageMap(ctx, SILVER);
@@ -72,30 +72,35 @@ final class Standings {
         int silver = silvers.getIntOrZero(key);
         if (key.length() == 20 && total > 0) index.delete(ranking(total, gold, silver, key));
         if (before == 0) totals.put(key, ++total);
+        if (after == 0) totals.put(key, --total);
         if (before == 2) silvers.put(key, --silver);
+        if (before == 3) golds.put(key, --gold);
         if (after == 2) silvers.put(key, ++silver);
         if (after == 3) golds.put(key, ++gold);
-        if (key.length() == 20) index.put(ranking(total, gold, silver, key), key);
+        if (key.length() == 20 && total > 0) index.put(ranking(total, gold, silver, key), key);
     }
 
     static int personal(ByteString id, Hash160 driver) {
         return new StorageMap(Storage.getReadOnlyContext(), PERSONAL).getIntOrZero(id.concat(driver));
     }
 
-    static void saveTrack(ByteString id, Hash160 driver, int lap) {
+    static int saveTrack(ByteString id, Hash160 driver, int lap) {
         int old = personal(id, driver);
-        if (old > 0 && lap >= old) return;
         StorageContext ctx = Storage.getStorageContext();
         ByteString key = id.concat(driver);
-        StorageMap ranks = new StorageMap(ctx, CIRCUIT);
-        StorageMap order = new StorageMap(ctx, POSITION);
         StorageMap seq = new StorageMap(ctx, COUNTER);
         int serial = seq.getIntOrZero(id) + 1;
-        if (old > 0) ranks.delete(id.concat(digits(old)).concat(digits(order.getIntOrZero(key))));
         seq.put(id, serial);
-        order.put(key, serial);
-        ranks.put(id.concat(digits(lap)).concat(digits(serial)), driver);
-        new StorageMap(ctx, PERSONAL).put(key, lap);
+        if (old > 0 && lap >= old) {
+            History.keep(ctx, key, lap, serial);
+            return serial;
+        }
+        if (old > 0) {
+            int previous = new StorageMap(ctx, POSITION).getIntOrZero(key);
+            History.keep(ctx, key, old, previous);
+            new StorageMap(ctx, CIRCUIT).delete(id.concat(digits(old)).concat(digits(previous)));
+        }
+        place(ctx, id, driver, lap, serial);
         StorageMap seen = new StorageMap(ctx, SEEN);
         if (seen.get(key) == null) {
             seen.put(key, 1);
@@ -107,6 +112,14 @@ final class Standings {
             record.put(id, lap);
             new StorageMap(ctx, HOLDER).put(id, driver);
         }
+        return serial;
+    }
+
+    static void place(StorageContext ctx, ByteString id, Hash160 driver, int lap, int serial) {
+        ByteString key = id.concat(driver);
+        new StorageMap(ctx, POSITION).put(key, serial);
+        new StorageMap(ctx, CIRCUIT).put(id.concat(digits(lap)).concat(digits(serial)), driver);
+        new StorageMap(ctx, PERSONAL).put(key, lap);
     }
 
     static void save(int week, ByteString id, Hash160 driver, int old, int lap, int target) {
@@ -122,12 +135,12 @@ final class Standings {
         order.put(key, serial);
         ranks.put(prefix.concat(digits(lap)).concat(digits(serial)), driver);
         new StorageMap(ctx, TIME).put(key, lap);
-        saveTrack(id, driver, lap);
+        History.recordWeek(ctx, id, driver, week, saveTrack(id, driver, lap));
         int before = tier(old, target);
         int after = tier(lap, target);
         if (before != after) {
-            upgrade(ctx, driver.toByteString(), before, after);
-            upgrade(ctx, id, before, after);
+            regrade(ctx, driver.toByteString(), before, after);
+            regrade(ctx, id, before, after);
         }
     }
 

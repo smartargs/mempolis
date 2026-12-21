@@ -103,7 +103,7 @@ There is no transfer and no token standard, so wallets do not list credits. Ther
 
 - **A lost owner key freezes the owner's actions.** The book can no longer close, roots stop and updates stop. Founders keep their numbers, and wallets can still claim against the last root. Keep the owner key offline and backed up, and use a multi-sig before anything of value depends on it.
 - **A stolen owner key can replace the code.** This is the cost of updates, and the reason to guard the owner key.
-- **State-changing methods are limited to one call into the contract per transaction.** A script that reads a contract and then writes to it in the same transaction aborts.
+- **State-changing methods are limited to one call into the contract per transaction.** A script that reads a contract and then writes to it in the same transaction aborts. Transfers of track NFTs are the exception.
 - **A proof is only valid until the next root.** A claim sent just as a new root lands fails and has to be repeated with a new proof.
 - **A signature proves control of a wallet, not who is behind it.** One person can sign from several wallets that pass the anti-bot check.
 - **Signing depends on the voucher service.** While it is down nobody can sign. Founders already signed are not affected.
@@ -123,6 +123,7 @@ Claiming a plot mints one Deed per wallet. It cannot be transferred: `transfer` 
 | GAS transfer with `[1]` | The wallet | Newcomer claim: the same, for the newcomer fee |
 | GAS transfer with `[2, lot, style]` | The wallet | Chosen claim: any free standard lot inside the open rings, in any house style, for the one chosen-lot price |
 | GAS transfer with `[3, style]` | The holder | Changes the house style, for the restyle price |
+| `skipTaken(places)` | Anyone | Moves the free queue past up to 200 taken lots at its front, so a long run of chosen lots never makes one free claim expensive |
 | `setLook(wallet, look)`, `setStatus(wallet, status)` | The holder | The resident's look (1 to 16 bytes) and speech-bubble line (up to 112 bytes) |
 | `registerLots(first, infos)`, `queueLots(first, lots)` | Owner | Appends lots to the registry and standard lots to the free queue |
 | `setPrice(kind, amount)` | Owner | Newcomer fee (1), chosen-lot (2) or restyle (3) price in GAS fractions; 0 stops that sale |

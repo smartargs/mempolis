@@ -548,6 +548,31 @@ public class DeedOpenPhaseTest {
     }
 
     @Test
+    void skipTaken_passesBoughtLotsInStepsAndStopsAtTheFirstFreeOne() throws Throwable {
+        SmartContract fresh = smallCity(new byte[]{info(STANDARD, 0), info(STANDARD, 0), info(STANDARD, 0), info(STANDARD, 0)}, 1, 2, 3, 4);
+        Account anyone = fundedAccount(neow3j, ext);
+        assertAborted(send(fresh, "skipTaken", anyone, integer(200)), "DD: nothing to skip", neow3j);
+        for (int lot = 1; lot <= 3; lot++) {
+            assertHalted(pay(neow3j, fresh, fundedAccount(neow3j, ext), CHOSEN_PRICE, chosen(lot, 0)), neow3j);
+        }
+
+        assertThat(assertHalted(send(fresh, "skipTaken", anyone, integer(2)), neow3j).getStack().get(0).getInteger()).isEqualTo(BigInteger.TWO);
+        assertThat(assertHalted(send(fresh, "skipTaken", anyone, integer(200)), neow3j).getStack().get(0).getInteger()).isEqualTo(BigInteger.ONE);
+
+        assertThat(read(fresh, "nextFreeLot").getInteger()).isEqualTo(BigInteger.valueOf(4));
+        assertHalted(freeClaim(fresh, anyone), neow3j);
+        assertThat(read(fresh, "claimOn", integer(4)).getInteger()).isEqualTo(read(fresh, "numberOf", hash160(anyone)).getInteger());
+        assertAborted(send(fresh, "skipTaken", anyone, integer(1)), "DD: nothing to skip", neow3j);
+    }
+
+    @Test
+    void skipTaken_ofNoneOrTooManyPlaces_aborts() throws Throwable {
+        Account anyone = fundedAccount(neow3j, ext);
+        assertAborted(send(deed, "skipTaken", anyone, integer(0)), "DD: bad batch", neow3j);
+        assertAborted(send(deed, "skipTaken", anyone, integer(201)), "DD: bad batch", neow3j);
+    }
+
+    @Test
     void claim_onceTheQueueIsUsedUp_aborts() throws Throwable {
         SmartContract fresh = smallCity(new byte[]{info(STANDARD, 0)}, 1);
         assertHalted(freeClaim(fresh, fundedAccount(neow3j, ext)), neow3j);
