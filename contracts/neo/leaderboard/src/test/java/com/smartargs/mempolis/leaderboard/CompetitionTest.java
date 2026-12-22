@@ -1,5 +1,6 @@
 package com.smartargs.mempolis.leaderboard;
 
+import com.smartargs.mempolis.leaderboard.testsupport.MedalReader;
 import com.smartargs.mempolis.leaderboard.testsupport.UpdatedLeaderboard;
 import com.smartargs.mempolis.testkit.ReadyNeoExpressContainer;
 import com.smartargs.mempolis.testkit.TestHelper;
@@ -100,9 +101,9 @@ public class CompetitionTest {
         assertHalted(send(tracks, "mint", alice, wallet(alice), string(layout), string("Sunset"), string(record), proof), rpc);
     }
 
-    private static void post(SmartContract contract, Account driver, int time, String replay, int medal) throws Throwable {
+    private static void post(SmartContract contract, Account driver, int time, String replay) throws Throwable {
         var result = assertHalted(send(contract, "submit", driver, lap(contract, driver, time, replay)), rpc);
-        assertThat(result.getStack().get(0).getInteger().intValue()).isEqualTo(medal);
+        assertThat(result.getStack().get(0).getInteger().intValue()).isEqualTo(time);
         assertThat(read(contract, "best", integer(week), wallet(driver)).getInteger().intValue()).isEqualTo(time);
     }
 
@@ -111,28 +112,25 @@ public class CompetitionTest {
     }
 
     @Test
-    @DisplayName("A minted circuit earns one upgradable medal per driver and keeps its history across a sale")
+    @DisplayName("Improvements and a sale preserve weekly times without awarding any medals before closing")
     void compete() throws Throwable {
         SmartContract contest = create(alice);
         assertThat(read(contest, "currentTrack").getByteArray()).isEqualTo(hash(layout));
-        post(contest, bob, 12001, "b1", 0);
+        post(contest, bob, 12001, "b1");
         assertThat(read(contest, "allTime").getList()).isEmpty();
-        post(contest, bob, 12000, "b2", 1);
-        post(contest, alice, 11000, "a1", 2);
-        var first = read(contest, "allTime").getList();
-        assertThat(first).hasSize(2);
-        assertThat(first.get(0).getList().get(0).getByteArray()).isEqualTo(alice.getScriptHash().toLittleEndianArray());
-        post(contest, bob, 10000, "b3", 2);
-        post(contest, bob, 9999, "b4", 3);
-        post(contest, alice, 9999, "a2", 3);
+        post(contest, bob, 12000, "b2");
+        post(contest, alice, 11000, "a1");
+        post(contest, bob, 10000, "b3");
+        post(contest, bob, 9999, "b4");
+        post(contest, alice, 9999, "a2");
         assertHalted(send(tracks, "transfer", alice, wallet(bob), byteArray(hash(layout)), any(null)), rpc);
-        counts(read(contest, "medals", wallet(alice)), 1, 0, 0);
-        counts(read(contest, "medals", wallet(bob)), 1, 0, 0);
+        counts(read(contest, "medals", wallet(alice)), 0, 0, 0);
+        counts(read(contest, "medals", wallet(bob)), 0, 0, 0);
         var rows = read(contest, "weekly", integer(week)).getList();
         assertThat(rows).hasSize(2);
         assertThat(rows.get(0).getList().get(0).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
         assertThat(read(contest, "winner", integer(week)).getValue()).isNull();
-        assertThat(read(contest, "allTime").getList()).hasSize(2);
+        assertThat(read(contest, "allTime").getList()).isEmpty();
         assertHalted(send(contest, "openWeek", alice), rpc);
         assertThat(read(contest, "weekTrack", integer(week)).getByteArray()).isEqualTo(hash(layout));
         var stats = read(contest, "trackStats", byteArray(hash(layout))).getList();
@@ -140,7 +138,7 @@ public class CompetitionTest {
         assertThat(stats.get(1).getInteger().intValue()).isEqualTo(2);
         assertThat(stats.get(2).getInteger().intValue()).isEqualTo(9999);
         assertThat(stats.get(3).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
-        counts(stats.get(4), 2, 0, 0);
+        counts(stats.get(4), 0, 0, 0);
         assertAborted(send(contest, "submit", alice, lap(contest, alice, 9999, "a3")), "LB: no improvement", rpc);
         assertAborted(send(contest, "submit", alice, lap(contest, alice, 9998, "b4")), "LB: duplicate lap", rpc);
         var wrong = lap(contest, alice, 9998, "a3");
@@ -193,12 +191,13 @@ public class CompetitionTest {
     void preserveStorage() throws Throwable {
         var contest = create(bob);
         assertHalted(send(contest, "openWeek", bob), rpc);
-        post(contest, alice, 9999, "fastest", 3);
+        post(contest, alice, 9999, "fastest");
         assertAborted(sendUpdate(contest, FullGasLeaderboard.class, bob), "LB: not owner", rpc);
         assertHalted(sendUpdate(contest, FullGasLeaderboard.class, owner, array(wallet(bob), wallet(alice))), rpc);
         assertThat(read(contest, "getOwner").getByteArray()).isEqualTo(owner.getScriptHash().toLittleEndianArray());
         assertThat(read(contest, "getTracks").getByteArray()).isEqualTo(tracks.getScriptHash().toLittleEndianArray());
-        counts(read(contest, "medals", wallet(alice)), 1, 0, 0);
+        counts(read(contest, "medals", wallet(alice)), 0, 0, 0);
+        assertThat(read(contest, "best", integer(week), wallet(alice)).getInteger().intValue()).isEqualTo(9999);
         assertThat(read(contest, "weekTrack", integer(week)).getByteArray()).isEqualTo(hash(layout));
         assertHalted(sendUpdate(contest, UpdatedLeaderboard.class, owner), rpc);
         assertThat(read(contest, "previousTrack", integer(week)).getByteArray()).isEqualTo(hash(layout));
@@ -253,7 +252,7 @@ public class CompetitionTest {
 
     @Test
     @Order(Integer.MAX_VALUE)
-    @DisplayName("A returning track gets a fresh table, preserves its first winner and awards a second medal")
+    @DisplayName("Only the three fastest drivers receive medals at close, including across ties, empty weeks and voids")
     void rollover() throws Throwable {
         var sender = fundedAccount(rpc, ext);
         tracks = deploy(FullGasTracks.class, sender, ownerAndGate(owner.getScriptHash(), gate), rpc);
@@ -261,26 +260,60 @@ public class CompetitionTest {
         week = read(contest, "currentWeek").getInteger().intValueExact();
         var proof = sign(tracks, alice, hash(layout), hash("Sunset"), hash(record));
         assertHalted(send(tracks, "mint", alice, wallet(alice), string(layout), string("Sunset"), string(record), proof), rpc);
-        post(contest, alice, 9999, "first", 3);
-        post(contest, bob, 9999, "tie", 3);
+        post(contest, alice, 9999, "first");
+        post(contest, bob, 9999, "tie");
+        post(contest, owner, 9800, "third");
+        post(contest, sender, 9700, "fourth");
+        post(contest, alice, 9700, "improved");
+        assertThat(read(contest, "allTime").getList()).isEmpty();
         int prior = week;
         WeekClock.advance(node, contest, prior);
         week = read(contest, "currentWeek").getInteger().intValueExact();
         assertThat(week).isEqualTo(prior + 1);
-        assertThat(read(contest, "winner", integer(prior)).getByteArray()).isEqualTo(alice.getScriptHash().toLittleEndianArray());
-        assertThat(read(contest, "weekly", integer(prior)).getList()).hasSize(2);
+        assertThat(read(contest, "winner", integer(prior)).getByteArray()).isEqualTo(sender.getScriptHash().toLittleEndianArray());
+        assertThat(read(contest, "weekly", integer(prior)).getList()).hasSize(4);
+        counts(read(contest, "medals", wallet(sender)), 1, 0, 0);
+        counts(read(contest, "medals", wallet(alice)), 0, 1, 0);
+        counts(read(contest, "medals", wallet(owner)), 0, 0, 1);
+        counts(read(contest, "medals", wallet(bob)), 0, 0, 0);
+        counts(read(contest, "trackStats", byteArray(hash(layout))).getList().get(4), 1, 1, 1);
+        var reader = deploy(MedalReader.class, sender, any(null), rpc);
+        var board = hash160(contest.getScriptHash());
+        counts(read(reader, "results", board, wallet(sender)), 1, 0, 0);
+        counts(read(reader, "results", board, byteArray(hash(layout))).getList().get(4), 1, 1, 1);
+        var closed = read(contest, "allTime").getList();
+        assertThat(closed).hasSize(3);
+        counts(closed.get(0).getList().get(1), 1, 0, 0);
+        counts(closed.get(1).getList().get(1), 0, 1, 0);
+        counts(closed.get(2).getList().get(1), 0, 0, 1);
         assertThat(read(contest, "weekly", integer(week)).getList()).isEmpty();
         assertAborted(send(contest, "submit", alice, lap(contest, alice, 9999, "first")), "LB: duplicate lap", rpc);
-        post(contest, alice, 11001, "second", 1);
-        counts(read(contest, "medals", wallet(alice)), 1, 0, 1);
-        assertThat(read(contest, "trackBest", byteArray(hash(layout)), wallet(alice)).getInteger().intValue()).isEqualTo(9999);
-        assertThat(read(contest, "records", byteArray(hash(layout))).getList()).hasSize(2);
+        post(contest, alice, 15000, "second");
+        counts(read(reader, "results", board, wallet(sender)), 1, 0, 0);
+        counts(read(reader, "results", board, byteArray(hash(layout))).getList().get(4), 1, 1, 1);
+        counts(read(contest, "medals", wallet(alice)), 0, 1, 0);
+        assertThat(read(contest, "allTime").getList()).hasSize(3);
+        assertThat(read(contest, "trackBest", byteArray(hash(layout)), wallet(alice)).getInteger().intValue()).isEqualTo(9700);
+        assertThat(read(contest, "records", byteArray(hash(layout))).getList()).hasSize(4);
+        WeekClock.advance(node, contest, week);
+        WeekClock.advance(node, contest, week + 1);
+        counts(read(contest, "medals", wallet(alice)), 1, 1, 0);
         var stats = read(contest, "trackStats", byteArray(hash(layout))).getList();
         assertThat(stats.get(0).getInteger().intValue()).isEqualTo(2);
-        assertThat(stats.get(1).getInteger().intValue()).isEqualTo(2);
-        assertThat(stats.get(2).getInteger().intValue()).isEqualTo(9999);
-        counts(stats.get(4), 2, 0, 1);
+        assertThat(stats.get(1).getInteger().intValue()).isEqualTo(4);
+        assertThat(stats.get(2).getInteger().intValue()).isEqualTo(9700);
+        counts(stats.get(4), 2, 1, 1);
         assertThat(read(contest, "allTime").getList().get(0).getList().get(0).getByteArray())
                 .isEqualTo(alice.getScriptHash().toLittleEndianArray());
+        assertHalted(send(contest, "voidLap", owner, wallet(sender), integer(prior)), rpc);
+        assertThat(read(contest, "winner", integer(prior)).getByteArray()).isEqualTo(alice.getScriptHash().toLittleEndianArray());
+        counts(read(contest, "medals", wallet(sender)), 0, 0, 0);
+        counts(read(contest, "medals", wallet(alice)), 2, 0, 0);
+        counts(read(contest, "medals", wallet(owner)), 0, 1, 0);
+        counts(read(contest, "medals", wallet(bob)), 0, 0, 1);
+        counts(read(contest, "trackStats", byteArray(hash(layout))).getList().get(4), 2, 1, 1);
+        assertHalted(send(contest, "voidLap", owner, wallet(alice), integer(week)), rpc);
+        counts(read(contest, "medals", wallet(alice)), 1, 0, 0);
+        counts(read(contest, "trackStats", byteArray(hash(layout))).getList().get(4), 1, 1, 1);
     }
 }

@@ -3,13 +3,15 @@ package com.smartargs.mempolis.leaderboard;
 import io.neow3j.devpack.ByteString;
 import io.neow3j.devpack.Hash160;
 import io.neow3j.devpack.Iterator;
+import io.neow3j.devpack.List;
 import io.neow3j.devpack.Storage;
 import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.constants.FindOptions;
 
 final class Voids {
-    static void lap(StorageContext ctx, int week, ByteString id, Hash160 driver, int lap, int target) {
+    static void lap(StorageContext ctx, int week, ByteString id, Hash160 driver, int lap) {
+        List<Hash160> before = week == Podium.pending() ? null : Podium.drivers(week);
         ByteString prefix = Standings.digits(week);
         ByteString key = prefix.concat(driver);
         StorageMap order = new StorageMap(ctx, Standings.ORDER);
@@ -18,11 +20,7 @@ final class Voids {
         order.delete(key);
         new StorageMap(ctx, Standings.TIME).delete(key);
         History.removeWeek(ctx, id, driver, week, lap);
-        int medal = Standings.tier(lap, target);
-        if (medal != 0) {
-            Standings.regrade(ctx, driver.toByteString(), medal, 0);
-            Standings.regrade(ctx, id, medal, 0);
-        }
+        if (before != null) Podium.replace(ctx, id, before, Podium.drivers(week));
     }
 
     static void score(StorageContext ctx, ByteString id, Hash160 driver) {

@@ -35,6 +35,37 @@ function checkLap(draft: Draft): void {
 }
 
 describe('junctions and extended circuits', () => {
+  it('moves timing and progress together on a figure eight without moving any roads', () => {
+    const original = playable(eight);
+    for (const start of [150301, 492000, 997601]) {
+      const draft = { ...eight, start };
+      const track = playable(draft);
+      expect(track.xs).toEqual(original.xs);
+      expect(track.ys).toEqual(original.ys);
+      expect(track.crossings).toHaveLength(2);
+      for (const { at, other } of track.crossings) {
+        const p = pointAt(track, at), q = pointAt(track, other);
+        expect(p.x).toBeCloseTo(q.x, 6);
+        expect(p.y).toBeCloseTo(q.y, 6);
+        const near = closestPoint(track, q.x, q.y, projection(), at - 5);
+        expect(near.s).toBeCloseTo(at, 6);
+      }
+      const car = createRace(track).car;
+      expect(car.x).toEqual(track.startX);
+      expect(car.y).toEqual(track.startY);
+      checkLap(draft);
+    }
+    expect(layoutOf({ ...denseCircuit(), start: 999999, laps: 5, surface: 'dirt' }).length).toBeLessThanOrEqual(512);
+  });
+
+  it('preserves old layout IDs and rejects malformed positions', () => {
+    expect(parseDraft({ ...eight, start: 0 })).toEqual(parseDraft(eight));
+    expect(layoutOf({ ...eight, start: 0 })).toBe(layoutOf(eight));
+    for (const start of [-1, 0.4, 1000000, null, '1', NaN]) {
+      expect(() => parseDraft({ ...eight, start })).toThrow(/start/);
+    }
+  });
+
   it('keeps the active branch even when the other pass is physically closer', () => {
     const track = playable(eight);
     expect(track.crossings).toHaveLength(2);

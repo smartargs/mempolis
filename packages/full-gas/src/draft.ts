@@ -1,7 +1,7 @@
-import { buildTrack, lapCount, rulesKey, TICK_RATE, validateTrack, verifyLap, type Track } from './sim/index.ts';
+import { buildTrack, lapCount, rulesKey, startPosition, TICK_RATE, validateTrack, verifyLap, type Track } from './sim/index.ts';
 import type { AuthorRun } from './medals/index.ts';
 
-/** Grid coordinates in driving order, starting at the shared finish stripe. */
+/** Grid coordinates in driving order. */
 export type Anchor = [number, number];
 /** A circuit the builder can edit, including incomplete sketches. */
 export interface Draft {
@@ -9,6 +9,8 @@ export interface Draft {
   time: 'day' | 'night';
   surface?: 'city' | 'dirt';
   laps?: number;
+  /** Millionths of a lap from the first point. Omitted for the original start. */
+  start?: number;
   points: Anchor[];
 }
 
@@ -38,23 +40,28 @@ export function parseDraft(value: unknown): Draft {
     throw new Error('Each point must be unique. The circuit closes automatically.');
   }
   const laps = lapCount((value as Draft).laps);
-  return laps === 1 ? { name, time, surface, points } : { name, time, surface, points, laps };
+  const start = startPosition((value as Draft).start);
+  const draft: Draft = { name, time, surface, points };
+  if (laps > 1) draft.laps = laps;
+  if (start) draft.start = start;
+  return draft;
 }
 
 function relative({ points }: Draft): Anchor[] {
   return points.map(([x, y]) => [x - points[0][0], y - points[0][1]]);
 }
 
-/** Keep existing token IDs. Version 2 packs half-grid offsets into four decimal digits per point. */
+/** Keep existing token IDs. Version 3 adds a nonzero start to the packed half-grid offsets. */
 export function layoutOf(draft: Draft): string {
   const offsets = relative(draft);
   const options: (string | number)[] = draft.surface === 'dirt' ? ['dirt'] : [];
   const laps = lapCount(draft.laps);
   if (laps > 1) options.push(laps);
-  if (offsets.length <= 24 && offsets.every(p => p.every(Number.isInteger))) return JSON.stringify([1, offsets, ...options]);
+  const start = startPosition(draft.start);
+  if (!start && offsets.length <= 24 && offsets.every(p => p.every(Number.isInteger))) return JSON.stringify([1, offsets, ...options]);
   const stride = 4 * GRID.height;
   const packed = offsets.map(([x, y]) => (x + GRID.width) * 2 * stride + (y + GRID.height) * 2);
-  return JSON.stringify([2, packed, ...options]);
+  return JSON.stringify(start ? [3, packed, start, ...options] : [2, packed, ...options]);
 }
 
 /** Build closed geometry for the editor even while a corner still needs work. */
@@ -62,6 +69,7 @@ export function sketch(draft: Draft): Track {
   return buildTrack({
     id: 'custom-' + layoutOf(draft), name: draft.name.trim(), time: draft.time, surface: draft.surface ?? 'city', version: 1, width: 160,
     laps: lapCount(draft.laps),
+    start: draft.start,
     points: relative(draft).map(([x, y]) => [x * GRID.tile, y * GRID.tile]),
   });
 }

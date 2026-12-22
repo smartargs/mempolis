@@ -25,8 +25,8 @@ import io.neow3j.devpack.events.Event5Args;
 
 /**
  * Weekly competition for one FullGasTracks registry. Its verifier attests laps.
- * Drivers must witness their own submissions. The owner can replace the code, bench circuits from the rotation and
- * void a published time, which also takes back its medal. The owner cannot add or change a time.
+ * Drivers must witness their own submissions. The owner can replace the code, bench circuits, ban drivers
+ * from future submissions and void individual results. The owner cannot add or change a time.
  */
 @DisplayName("FullGasLeaderboard")
 @ContractSourceCode("https://github.com/smartargs/mempolis")
@@ -35,7 +35,7 @@ import io.neow3j.devpack.events.Event5Args;
 @ManifestExtra(key = "License", value = "Apache-2.0")
 @Permission(nativeContract = NativeContract.ContractManagement, methods = "update")
 @Permission(nativeContract = NativeContract.CryptoLib, methods = {"verifyWithECDsa", "sha256"})
-@Permission(nativeContract = NativeContract.StdLib, methods = {"base64Decode", "itoa"})
+@Permission(nativeContract = NativeContract.StdLib, methods = {"base64Decode", "itoa", "memoryCompare"})
 @Permission(contract = "*", methods = {"getGate", "weeklySupply", "tokenAt", "properties"})
 public class FullGasLeaderboard {
     private static final int ADMIN = 1;
@@ -44,6 +44,7 @@ public class FullGasLeaderboard {
     private static final int USED = 8;
     private static final int FIRST = 9;
     private static final int FASTEST = 10;
+    private static final int BANNED = 12;
 
     @DisplayName("Featured")
     @EventParameterNames({"week", "tokenId"})
@@ -60,6 +61,10 @@ public class FullGasLeaderboard {
     @DisplayName("Benched")
     @EventParameterNames({"first", "last", "benched"})
     private static Event3Args<Integer, Integer, Boolean> onBenched;
+
+    @DisplayName("DriverBanChanged")
+    @EventParameterNames({"driver", "banned"})
+    private static Event2Args<Hash160, Boolean> onDriverBanChanged;
 
     @DisplayName("LapVoided")
     @EventParameterNames({"week", "driver"})
@@ -118,7 +123,29 @@ public class FullGasLeaderboard {
         onBenched.fire(first, last, benched);
     }
 
-    /** Remove a wallet's result of one week with its medal. Owner only. Its replay stays used. */
+    /** Block or restore future submissions without modifying existing results. Owner only. */
+    public static void setBanned(Hash160 driver, boolean banned) {
+        owned();
+        check(driver);
+        StorageMap bans = new StorageMap(Storage.getStorageContext(), BANNED);
+        if (banned) bans.put(driver.toByteString(), 1);
+        else bans.delete(driver.toByteString());
+        onDriverBanChanged.fire(driver, banned);
+    }
+
+    /** Whether a driver is blocked from weekly and permanent leaderboard submissions. */
+    @Safe
+    public static boolean isBanned(Hash160 driver) {
+        check(driver);
+        return new StorageMap(Storage.getReadOnlyContext(), BANNED).get(driver.toByteString()) != null;
+    }
+
+    private static void requireDriver(Hash160 driver) {
+        if (isBanned(driver)) Helper.abort("LB: banned");
+        if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+    }
+
+    /** Remove one weekly result and promote the next drivers. Owner only. Its replay stays used. */
     public static void voidLap(Hash160 driver, int week) {
         owned();
         check(driver);
@@ -128,7 +155,7 @@ public class FullGasLeaderboard {
         StorageContext ctx = Storage.getStorageContext();
         ByteString id = weekTrack(week);
         StorageMap targets = new StorageMap(ctx, TARGET);
-        Voids.lap(ctx, week, id, driver, lap, targets.getIntOrZero(id));
+        Voids.lap(ctx, week, id, driver, lap);
         Hash160 leader = Voids.weekLeader(week);
         StorageMap first = new StorageMap(ctx, FIRST);
         StorageMap fastest = new StorageMap(ctx, FASTEST);
@@ -217,11 +244,10 @@ public class FullGasLeaderboard {
         if (!crypto.verifyWithECDsa(message, gate, signature, NamedCurveHash.secp256r1SHA256)) Helper.abort("LB: bad proof");
     }
 
-    /** Submit a verified improvement. Returns 0 for no medal, 1 bronze, 2 silver or 3 gold. */
+    /** Submit a verified improvement and return its milliseconds. Only the closed weekly podium earns medals. */
     public static int submit(Hash160 driver, int week, ByteString id, int target, int lap, ByteString replay, String proof) {
         firstCall();
-        check(driver);
-        if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+        requireDriver(driver);
         week = integer(week);
         target = integer(target);
         lap = integer(lap);
@@ -248,7 +274,8 @@ public class FullGasLeaderboard {
         if (index > 0) Rotation.pin(week, index, id);
         used.put(key, 1);
         if (prior == 0) targets.put(id, target);
-        Standings.save(week, id, driver, old, lap, target);
+        Podium.begin(ctx, week);
+        Standings.save(week, id, driver, old, lap);
         StorageMap fastest = new StorageMap(ctx, FASTEST);
         if (fastest.getIntOrZero(week) == 0 || lap < fastest.getIntOrZero(week)) {
             fastest.put(week, lap);
@@ -256,14 +283,13 @@ public class FullGasLeaderboard {
         }
         if (index > 0) featured.fire(week, id);
         posted.fire(week, id, driver, lap, replay);
-        return Standings.tier(lap, target);
+        return lap;
     }
 
     /** Publish a lifetime record independently of weekly eligibility. No medals are awarded here. */
     public static int submitScore(Hash160 driver, ByteString id, boolean builtIn, int lap, ByteString replay, String proof) {
         firstCall();
-        check(driver);
-        if (!Runtime.checkWitness(driver)) Helper.abort("LB: no witness");
+        requireDriver(driver);
         if (id == null || id.length() != 32 || replay == null || replay.length() != 32) Helper.abort("LB: bad hash");
         lap = integer(lap);
         if (lap < 1 || lap > 300000) Helper.abort("LB: bad time");
@@ -311,15 +337,17 @@ public class FullGasLeaderboard {
     /** Lifetime driver gold, silver and bronze. */
     @Safe
     public static Object[] medals(Hash160 driver) {
+        if (driver != null) driver = new Hash160(new ByteString(driver.toByteArray()));
         check(driver);
-        return Standings.medals(driver.toByteString());
+        return Podium.medals(driver.toByteString());
     }
 
     /** Appearances, unique drivers, fastest lap, record holder and medals. */
     @Safe
     public static Object[] trackStats(ByteString id) {
         if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
-        return Standings.stats(id, Rotation.appearances(id));
+        ByteString key = new ByteString(id.toByteArray());
+        return Standings.stats(key, Rotation.appearances(key));
     }
 
     /** Ten fastest verified laps, ordered by time then submission order. */
@@ -331,5 +359,5 @@ public class FullGasLeaderboard {
 
     /** Ten most decorated wallets, ordered by total, gold, silver, then wallet bytes. */
     @Safe
-    public static List<Object[]> allTime() { return Standings.top(0, null); }
+    public static List<Object[]> allTime() { return Podium.allTime(); }
 }

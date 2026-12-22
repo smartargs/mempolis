@@ -144,8 +144,32 @@ public class TrackRecordsTest {
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).getList().get(1).getInteger().intValue()).isEqualTo(8500);
         assertThat(read(board, "medals", wallet(alice)).getList()).extracting(StackItem::getInteger)
-                .containsExactly(BigInteger.ONE, BigInteger.ZERO, BigInteger.ZERO);
+                .containsExactly(BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO);
         assertThat(read(board, "trackStats", byteArray(hash(layout))).getList().get(1).getInteger()).isEqualTo(BigInteger.ONE);
+    }
+
+    @Test
+    @DisplayName("Only the owner can ban or reinstate a driver and the ban blocks both types of results without erasing any")
+    void banDriver() throws Throwable {
+        String demo = "demo:moderation";
+        recordTime(bob, demo, 15000, "prior-time", true);
+        assertReadAborts(board, "isBanned", "LB: bad account", any(null));
+        assertAborted(send(board, "setBanned", owner, byteArray(new byte[20]), bool(true)), "LB: bad account", rpc);
+        assertAborted(send(board, "setBanned", alice, wallet(bob), bool(true)), "LB: not owner", rpc);
+        var ban = assertHalted(send(board, "setBanned", owner, wallet(bob), bool(true)), rpc);
+        assertThat(ban.getNotifications().get(0).getEventName()).isEqualTo("DriverBanChanged");
+        assertThat(read(board, "isBanned", wallet(bob)).getBoolean()).isTrue();
+        assertThat(read(board, "isBanned", wallet(alice)).getBoolean()).isFalse();
+        var weekly = lap(board, bob, 8000, "weekly-ban");
+        var permanent = score(bob, demo, 12000, "permanent-ban", true);
+        assertAborted(send(board, "submit", bob, weekly), "LB: banned", rpc);
+        assertAborted(send(board, "submitScore", bob, permanent), "LB: banned", rpc);
+        assertAborted(send(board, "submitScore", bob, score(bob, layout, 7000, "custom-ban", false)), "LB: banned", rpc);
+        assertThat(read(board, "trackBest", byteArray(hash(demo)), wallet(bob)).getInteger().intValue()).isEqualTo(15000);
+        assertAborted(send(board, "setBanned", bob, wallet(bob), bool(false)), "LB: not owner", rpc);
+        assertHalted(send(board, "setBanned", owner, wallet(bob), bool(false)), rpc);
+        assertThat(read(board, "isBanned", wallet(bob)).getBoolean()).isFalse();
+        assertHalted(send(board, "submitScore", bob, permanent), rpc);
     }
 
     @ParameterizedTest(name = "The record remains empty after {0}")

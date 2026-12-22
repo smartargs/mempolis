@@ -12,14 +12,15 @@ Monday at 00:00 UTC starts a fresh leaderboard. Tracks rotate in mint order. The
 
 Anyone can call `openWeek()` to record the selection. The first accepted result also opens it. A week with neither call has no recorded appearance and does not advance the rotation.
 
-| Best verified time | Award |
+| Position when the week ends | Award |
 | --- | --- |
-| Faster than the author | Gold |
-| Equal to the author or up to 10% slower | Silver |
-| More than 10% and up to 20% slower | Bronze |
-| More than 20% slower | A place on the weekly table |
+| First | Gold and the weekly trophy |
+| Second | Silver |
+| Third | Bronze |
 
-A driver can improve one medal per week. Equal times favor the first accepted entry. When the week closes, the fastest driver keeps the trophy. Ownership of a circuit has no bearing on the driver's results.
+Only each wallet's fastest weekly time counts. Equal times favor the first accepted entry. The author's time and ownership of the circuit have no effect on finishing position. Each podium place awards at most one medal.
+
+The latest week with submissions stays available through its sorted weekly entries. Once it closes, reads include its podium immediately. The next week's first accepted entry writes those podium counts to the historical index once. This works across empty weeks and requires no scheduled transaction. The all-time query merges at most three new winners with the first ten other drivers.
 
 ## Moderation
 
@@ -28,6 +29,7 @@ The owner can act on spam and forged results. Each action emits an event. The ow
 | Method | Effect |
 | --- | --- |
 | `benchTracks(first, last, benched)` | Excludes or reinstates up to 64 consecutive mint numbers per call. An opened week stays fixed and records stay open. |
+| `setBanned(driver, banned)` | Pass `true` to block new weekly entries and permanent scores from a wallet or `false` to reinstate it. Emits `DriverBanChanged`. Existing results are preserved. |
 | `voidLap(driver, week)` | Removes the weekly result and medal. The next driver moves up and takes the trophy if the winner was removed. |
 | `voidScore(driver, id)` | Removes the current permanent best and restores the driver's next eligible time in its original submission order. Weekly standings and medals stay unchanged. |
 
@@ -52,6 +54,7 @@ Run `./deploy.sh testnet full-gas --verifier <public key> --dry-run` to price bo
 | `currentWeek()`, `currentTrack()` | Week number since Monday 5 January 1970 UTC and the current token ID, if any |
 | `weekTrack(week)`, `winner(week)` | Recorded circuit and the completed week's winning wallet |
 | `isBenched(number)` | Whether the mint number is excluded from upcoming selections |
+| `isBanned(driver)` | Whether the address is blocked from submitting leaderboard times |
 | `records(id)` | Ten fastest drivers across all weeks and ordinary races |
 | `trackBest(id, driver)` | Permanent personal best in milliseconds, or zero |
 | `weekly(week)` | Top ten wallets and their best times in milliseconds |
@@ -69,7 +72,7 @@ The [replay checker](../../../packages/full-gas) re-simulates both the author an
 3. Week number, author milliseconds and driver milliseconds. Encode each as eight ASCII decimal digits by adding 10,000,000 to the value.
 4. SHA-256 of the driver's canonical run-length encoded inputs.
 
-The driver calls `submit(driver, week, id, target, lap, replay, proof)` with both times in milliseconds, the 32-byte input digest and a base64 signature containing raw r and s. A successful call emits `Lap`. The same input digest can be accepted only once per circuit, even in a later week.
+The driver calls `submit(driver, week, id, target, lap, replay, proof)` with both times in milliseconds, the 32-byte input digest and a base64 signature containing raw r and s. A successful call emits `Lap` and returns the verified driver time in milliseconds. The same input digest can be accepted only once per circuit, even in a later week.
 
 ## Permanent score proof
 

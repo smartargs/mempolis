@@ -11,8 +11,21 @@ function sampleIndexBelow(cum: Float64Array, target: number): number {
   return lo;
 }
 
-/** Point and unit tangent at distance s along the centerline, wrapping around the circuit. */
+type Geometry = Pick<Track, 'xs' | 'ys' | 'cum' | 'length'>;
+
+/** Distance from a lap's start given a distance from the first control point. */
+export function fromStart(track: Pick<Track, 'length' | 'startDistance'>, distance: number): number {
+  const s = distance - track.startDistance;
+  return s < 0 ? s + track.length : s;
+}
+
+/** Point and unit tangent at distance s from the timing line, wrapping around the circuit. */
 export function pointAt(track: Track, s: number): CenterlinePoint {
+  return roadPointAt(track, s + track.startDistance);
+}
+
+/** Sample the road from its first control point independently of the timing line. */
+export function roadPointAt(track: Geometry, s: number): CenterlinePoint {
   const { xs, ys, cum } = track;
   const remainder = s % track.length;
   const target = remainder < 0 ? remainder + track.length : remainder;
@@ -42,7 +55,7 @@ export function closestPoint(track: Track, x: number, y: number, out: ClosestPoi
   const n = xs.length - 1;
   let begin = 0, end = n;
   if (progress !== undefined && (track.crossings.length || track.def.points.length > 24)) {
-    const s = ((progress % track.length) + track.length) % track.length;
+    const s = (((progress + track.startDistance) % track.length) + track.length) % track.length;
     const span = track.def.width;
     if (2 * span < track.length) {
       begin = sampleIndexBelow(cum, (s - span + track.length) % track.length);
@@ -77,6 +90,6 @@ export function closestPoint(track: Track, x: number, y: number, out: ClosestPoi
   out.y = bestY;
   out.d2 = bestD2;
   out.seg = bestSeg;
-  out.s = cum[bestSeg] + (cum[bestSeg + 1] - cum[bestSeg]) * bestT;
+  out.s = fromStart(track, cum[bestSeg] + (cum[bestSeg + 1] - cum[bestSeg]) * bestT);
   return out;
 }

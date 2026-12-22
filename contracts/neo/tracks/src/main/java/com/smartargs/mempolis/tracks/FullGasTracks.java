@@ -218,6 +218,13 @@ public class FullGasTracks {
         return totalSupply();
     }
 
+    /** A successful mint leaves a quota entry even after a transfer or a change of week. */
+    @Safe
+    public static boolean hasMinted(Hash160 creator) {
+        checkWallet(creator);
+        return new StorageMap(Storage.getReadOnlyContext(), QUOTA).getIntOrZero(creator) > 0;
+    }
+
     /** Number of circuits owned by a wallet. */
     @Safe
     public static int balanceOf(Hash160 owner) {

@@ -1,4 +1,4 @@
-import { TICK_RATE, type Track } from '../../sim/index.ts';
+import { PHYSICS, TICK_RATE, type Track } from '../../sim/index.ts';
 import type { Sfx } from '../audio/index.ts';
 import { chargeColor, type Effects } from '../effects/index.ts';
 import { ghostOpacity, nextGhostChoice } from '../ghost/index.ts';
@@ -192,15 +192,17 @@ export class Game {
     const race = this.session.race;
     const car = race.car;
     const pose = this.session.playerPose(alpha);
+    const speed = Math.hypot(car.vx, car.vy);
+    const drive = this.phaseNow === 'racing' && !car.braking ? speed / PHYSICS.maxSpeed : 0;
     camera.follow(pose, car.vx, car.vy, dt);
     const shake = effects.shake;
     renderer.draw({
       camX: camera.x,
       camY: camera.y,
-      zoom: camera.zoom(renderer.width, renderer.height, Math.hypot(car.vx, car.vy)),
+      zoom: camera.zoom(renderer.width, renderer.height, speed),
       shakeX: shake ? (Math.random() - 0.5) * shake : 0,
       shakeY: shake ? (Math.random() - 0.5) * shake : 0,
-      car: { ...pose, braking: car.braking, boosting: car.boostTicks > 0, glow: chargeColor(car, race.tick) },
+      car: { ...pose, drive, braking: car.braking, boosting: car.boostTicks > 0, glow: chargeColor(car, race.tick) },
       ghost: this.ghostView(alpha, pose.x, pose.y),
       progress: race.progress,
       tick: race.tick,

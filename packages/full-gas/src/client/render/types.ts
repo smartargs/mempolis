@@ -4,6 +4,8 @@ import type { Pose } from '../pose/index.ts';
 
 /** How to draw the player's car this frame. */
 export interface CarView extends Pose {
+  /** Speed as a fraction of maximum while under power, zero at rest or coasting. */
+  drive: number;
   braking: boolean;
   boosting: boolean;
   /** Underglow colour while charging a drift, else null. */

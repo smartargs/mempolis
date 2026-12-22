@@ -72,7 +72,9 @@ public class TrackOwnershipTest {
         var preview = chain.tracks.callInvokeFunction("mint", List.of(args), AccountSigner.calledByEntry(author));
         assertThat(preview.getInvocationResult().getStack().get(0).getByteArray()).isEqualTo(track.id());
         assertThat(chain.supply()).isEqualTo(before);
+        assertThat(read(chain.tracks, "hasMinted", hash160(from)).getBoolean()).isFalse();
         Execution result = chain.mint(track, author);
+        assertThat(read(chain.tracks, "hasMinted", hash160(from)).getBoolean()).isTrue();
         assertThat(result.getNotifications()).hasSize(1);
         chain.assertTransfer(result, null, from, track);
         assertThat(chain.supply()).isEqualTo(before + 1);
@@ -126,6 +128,8 @@ public class TrackOwnershipTest {
         chain.assertHoldings(from, track);
         chain.assertHoldings(to);
         chain.transfer(track, author, to, any(null));
+        assertThat(read(chain.tracks, "hasMinted", hash160(from)).getBoolean()).isTrue();
+        assertThat(read(chain.tracks, "hasMinted", hash160(to)).getBoolean()).isFalse();
         assertDeclined(chain.transfer(track, author, from, any(null)));
         chain.assertHoldings(from);
         chain.assertHoldings(to, track);

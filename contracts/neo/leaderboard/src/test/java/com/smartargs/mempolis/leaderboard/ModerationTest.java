@@ -169,7 +169,7 @@ public class ModerationTest {
     }
 
     @Test
-    @DisplayName("Voiding a result takes back its medal and trophy, and the next driver moves up")
+    @DisplayName("Voiding an open result promotes the next driver without awarding early medals")
     void voidResults() throws Throwable {
         mint(1);
         int week = week();
@@ -181,9 +181,9 @@ public class ModerationTest {
         assertHalted(send(board, "voidLap", owner, wallet(alice), integer(week)), rpc);
         assertAborted(send(board, "voidLap", owner, wallet(alice), integer(week)), "LB: no result", rpc);
         counts(read(board, "medals", wallet(alice)), 0, 0, 0);
-        counts(read(board, "medals", wallet(bob)), 0, 1, 0);
+        counts(read(board, "medals", wallet(bob)), 0, 0, 0);
         assertThat(read(board, "weekly", integer(week)).getList()).hasSize(1);
-        assertThat(read(board, "allTime").getList()).hasSize(1);
+        assertThat(read(board, "allTime").getList()).isEmpty();
         assertThat(read(board, "trackBest", id(1), wallet(alice)).getInteger()).isEqualTo(BigInteger.ONE);
 
         assertHalted(send(board, "voidScore", owner, wallet(alice), id(1)), rpc);
@@ -193,12 +193,14 @@ public class ModerationTest {
         assertThat(stats.get(1).getInteger()).isEqualTo(BigInteger.ONE);
         assertThat(stats.get(2).getInteger().intValue()).isEqualTo(10500);
         assertThat(stats.get(3).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
-        counts(stats.get(4), 0, 1, 0);
+        counts(stats.get(4), 0, 0, 0);
 
         assertAborted(send(board, "submit", alice, lap(alice, 10000, 1, "forged")), "LB: duplicate lap", rpc);
         assertHalted(send(board, "submit", alice, lap(alice, 10000, 11500, "fair")), rpc);
-        counts(read(board, "medals", wallet(alice)), 0, 0, 1);
+        counts(read(board, "medals", wallet(alice)), 0, 0, 0);
         advanceWeek();
+        counts(read(board, "medals", wallet(alice)), 0, 1, 0);
+        counts(read(board, "medals", wallet(bob)), 1, 0, 0);
         assertThat(read(board, "winner", integer(week)).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
         assertThat(read(board, "winner", padded(week)).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
     }
@@ -218,11 +220,13 @@ public class ModerationTest {
         assertThat(read(board, "trackStats", id(1)).getList().get(3).getValue()).isNull();
         assertThat(read(board, "allTime").getList()).isEmpty();
         assertHalted(send(board, "submit", bob, lap(bob, 10000, 9500, "honest")), rpc);
+        counts(read(board, "medals", wallet(bob)), 0, 0, 0);
+        advanceWeek();
         counts(read(board, "medals", wallet(bob)), 1, 0, 0);
     }
 
     @Test
-    @DisplayName("A surviving weekly result without a medal still pins the target until the last week is empty")
+    @DisplayName("A surviving weekly result pins the author time until the last week is empty")
     void targetAcrossWeeks() throws Throwable {
         mint(1);
         int first = week();
@@ -254,7 +258,7 @@ public class ModerationTest {
         stats = read(board, "trackStats", id(1)).getList();
         assertThat(stats.get(1).getInteger()).isEqualTo(BigInteger.TWO);
         assertThat(stats.get(3).getByteArray()).isEqualTo(bob.getScriptHash().toLittleEndianArray());
-        counts(stats.get(4), 1, 0, 0);
+        counts(stats.get(4), 0, 0, 0);
         assertThat(read(board, "best", integer(week()), wallet(alice)).getInteger().intValue()).isEqualTo(9500);
         assertHalted(send(board, "voidLap", owner, wallet(alice), integer(week())), rpc);
         assertThat(read(board, "trackStats", id(1)).getList().get(1).getInteger()).isEqualTo(BigInteger.ONE);

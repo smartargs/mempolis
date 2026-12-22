@@ -11,7 +11,9 @@ export interface TrackDef {
   /** Number of complete circuits required to finish. Defaults to one. */
   readonly laps?: number;
   width: number;
-  /** Circuit control points in driving order. The first is the shared start/finish and is listed only once. */
+  /** Position of the timing line in millionths of a lap from the first control point. */
+  readonly start?: number;
+  /** Circuit control points in driving order. The first is listed only once. */
   points: ReadonlyArray<readonly [number, number]>;
 }
 
@@ -35,8 +37,9 @@ export interface Track {
   readonly laps: number;
   xs: Float64Array;
   ys: Float64Array;
-  /** Cumulative centerline distance at each sample. */
+  /** Cumulative distance from the first control point, independent of the timing line. */
   cum: Float64Array;
+  readonly startDistance: number;
   length: number;
   halfWidth: number;
   finish: FinishLine;
@@ -52,7 +55,7 @@ export interface ClosestPoint {
   y: number;
   d2: number;
   seg: number;
-  /** Distance along the centerline of the closest point. */
+  /** Distance from the timing line along the centerline. */
   s: number;
 }
 

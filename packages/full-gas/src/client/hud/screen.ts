@@ -7,9 +7,11 @@ export function mountScreen(): void {
       <div class="hud-top">
         <div id="timer">0.000</div>
         <div id="best">PB —</div>
-        <div id="lap" role="status"></div>
       </div>
-      <div class="speedometer"><span id="speed">0</span> km/h</div>
+      <div class="speedometer">
+        <div id="lap" role="status"></div>
+        <span id="speed">0</span> km/h
+      </div>
       <div class="hud-buttons">
         <a id="exit" class="hidden" href="#" aria-label="Back to the hub" title="Back to the hub">←</a>
         <button id="ghost" type="button" aria-label="Change ghost (G)" title="Ghost: PB, author or off (G)">

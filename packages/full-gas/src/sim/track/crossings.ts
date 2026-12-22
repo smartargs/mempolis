@@ -1,4 +1,5 @@
 import type { Crossing, Track } from './types.ts';
+import { fromStart } from './query.ts';
 
 const MIN_CROSSING_SINE = 0.4;
 
@@ -9,7 +10,7 @@ export function arcDistance(a: number, b: number, length: number): number {
 }
 
 /** Locate both passes of each intersection along the actual sampled road. */
-export function crossingsOf(track: Pick<Track, 'xs' | 'ys' | 'cum' | 'length' | 'def'>): Crossing[] {
+export function crossingsOf(track: Pick<Track, 'xs' | 'ys' | 'cum' | 'length' | 'def' | 'startDistance'>): Crossing[] {
   const { xs, ys, cum, length } = track;
   const n = xs.length - 1;
   const left = (i: number) => Math.min(xs[i], xs[i + 1]);
@@ -35,7 +36,8 @@ export function crossingsOf(track: Pick<Track, 'xs' | 'ys' | 'cum' | 'length' | 
       if (arcDistance(a, b, length) < 3 * track.def.width) continue;
       const sine = Math.abs(den) / ((cum[i + 1] - cum[i]) * (cum[j + 1] - cum[j]));
       if (sine < MIN_CROSSING_SINE) continue;
-      result.push({ at: a, other: b, sine }, { at: b, other: a, sine });
+      const at = fromStart(track, a), other = fromStart(track, b);
+      result.push({ at, other, sine }, { at: other, other: at, sine });
     }
   }
   return result.sort((a, b) => a.at - b.at);

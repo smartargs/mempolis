@@ -1,5 +1,5 @@
 import { arcDistance } from './crossings.ts';
-import { pointAt } from './query.ts';
+import { fromStart, roadPointAt } from './query.ts';
 import type { Crossing, Track } from './types.ts';
 
 const SAME_STRETCH_WIDTHS = 3;
@@ -27,7 +27,7 @@ function findTouchingRoad(track: Track, minGap: number): Extract<LayoutIssue, { 
     }
   }
   for (let i = 0; i < xs.length - 1; i++) {
-    const a = cum[i];
+    const a = fromStart(track, cum[i]);
     const nearby = zones.get(cell(a));
     const id = cell(xs[i]) + cell(ys[i]) * row;
     for (let dy = -1; dy <= 1; dy++) {
@@ -35,7 +35,7 @@ function findTouchingRoad(track: Track, minGap: number): Extract<LayoutIssue, { 
         const bucket = buckets.get(id + dy * row + dx);
         if (!bucket) continue;
         for (const j of bucket) {
-          const b = cum[j];
+          const b = fromStart(track, cum[j]);
           if (arcDistance(a, b, length) < same) continue;
           const x = xs[i] - xs[j], y = ys[i] - ys[j];
           if (x * x + y * y >= clearance * clearance) continue;
@@ -70,7 +70,7 @@ function findFoldingCorners(track: Track): LayoutIssue | null {
     const local = circumradius(xs[before], ys[before], xs[i], ys[i], xs[after], ys[after]);
     if (local >= halfWidth + MIN_CORNER_MARGIN) continue;
     const at = cum[i];
-    const a = pointAt(track, at - halfWidth), b = pointAt(track, at + halfWidth);
+    const a = roadPointAt(track, at - halfWidth), b = roadPointAt(track, at + halfWidth);
     const radius = circumradius(a.x, a.y, xs[i], ys[i], b.x, b.y);
     if (radius >= halfWidth) continue;
     const previous = bends.at(-1);
@@ -83,7 +83,7 @@ function findFoldingCorners(track: Track): LayoutIssue | null {
     if (last.radius < bends[0].radius) bends[0] = last;
     bends.pop();
   }
-  return { kind: 'corner', at: bends[0].at, otherBends: bends.slice(1).map(b => b.at) };
+  return { kind: 'corner', at: fromStart(track, bends[0].at), otherBends: bends.slice(1).map(b => fromStart(track, b.at)) };
 }
 
 /** A tight bend is advisory. A gap issue means two stretches can merge without a clear crossing. */

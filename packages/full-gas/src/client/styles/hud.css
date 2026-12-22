@@ -27,22 +27,19 @@
 }
 
 #lap:not(:empty) {
-  margin-top: 4px;
-  padding: 5px 10px;
-  background: #051218e6;
-  border: 1px solid #00e59970;
-  border-radius: 999px;
-  color: var(--green);
-  font: 700 14px/1 var(--mono);
+  margin-bottom: 6px;
+  text-align: right;
+  color: var(--text);
+  font: 700 12px/1 var(--mono);
   font-variant-numeric: tabular-nums;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-#lap.final-lap {
-  color: #03140d;
-  background: var(--green);
-}
+#lap span { display: flex; gap: 3px; margin: 6px 0 0 auto; width: 84px; }
+#lap i { flex: 1; height: 3px; border-radius: 2px; background: #a4b7c480; box-shadow: 0 1px 5px #03101a; }
+#lap i.done { background: #00a474; }
+#lap i.current { background: var(--green); box-shadow: 0 0 6px #00e59980; }
 
 .speedometer {
   position: absolute;

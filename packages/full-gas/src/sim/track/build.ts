@@ -1,11 +1,21 @@
 import { lapCount } from './laps.ts';
 import { crossingsOf } from './crossings.ts';
+import { roadPointAt } from './query.ts';
 import { headingFromVector } from '../math/index.ts';
 import type { CenterlinePoint, FinishLine, Track, TrackDef } from './types.ts';
 
 const SAMPLE_SPACING = 24;
 const MIN_STEPS_PER_SPAN = 4;
 const LINE_OVERHANG = 4;
+
+/** Fixed-point units for an optional start location on the closed road. */
+export const LAP_UNITS = 1_000_000;
+
+/** The default start is the first control point. */
+export function startPosition(start = 0): number {
+  if (!Number.isInteger(start) || start < 0 || start >= LAP_UNITS) throw new Error('Invalid start position.');
+  return start;
+}
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
@@ -79,14 +89,14 @@ export function buildTrack(def: TrackDef): Track {
   }
   const { xs, ys } = sampleCenterline(def);
   const cum = cumulativeLengths(xs, ys);
-  const start = { x: xs[0], y: ys[0], tx: (xs[1] - xs[0]) / cum[1], ty: (ys[1] - ys[0]) / cum[1] };
+  const geometry = { xs: Float64Array.from(xs), ys: Float64Array.from(ys), cum, length: cum[xs.length - 1] };
+  const startDistance = startPosition(def.start) / LAP_UNITS * geometry.length;
+  const start = roadPointAt(geometry, startDistance);
   const road = {
     def,
     laps: lapCount(def.laps),
-    xs: Float64Array.from(xs),
-    ys: Float64Array.from(ys),
-    cum,
-    length: cum[xs.length - 1],
+    ...geometry,
+    startDistance,
     halfWidth: def.width / 2,
     finish: finishLine(start, def.width / 2),
     startX: start.x,
