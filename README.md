@@ -66,13 +66,13 @@ Every resident gets a character to walk their streets: a street punk in the Spra
 
 ## Full Gas
 
-[Play Full Gas in your browser](https://mempolis.com/full-gas) on eight city and dirt circuits. Chase a recorded ghost and see exactly how much faster or slower you were at the finish. Draw a track, choose one to five laps and test it yourself. You can race without a wallet. Your best times stay on your device.
+[Play Full Gas in your browser](https://mempolis.com/full-gas). Draw a street or dirt circuit, choose one to five laps and test it yourself. You can race without a wallet. Your best times stay on your device.
 
 The [standalone demo](apps/full-gas-demo) uses the same driving physics with its own scenery and cars. On dirt, follow the amber edges across the sand and brake early to leave room for a slide. At crossings, arrows guide you through each turn.
 
-The [replay checker](packages/full-gas) reproduces the exact moment you crossed the finish line. The [track contract](contracts/neo/tracks) records a verified lap and preserves creator credit when a circuit changes owners. On Neo N3 TestNet you can mint tracks and publish verified times to the [leaderboard](contracts/neo/leaderboard). You can test a track as often as you like. Minting sets your fastest complete race as the permanent author time. You can still race with the same wallet to improve your leaderboard time.
+The [replay checker](packages/full-gas) reproduces the exact moment you crossed the finish line. The [track contract](contracts/neo/tracks) records a verified lap and preserves creator credit when a circuit changes owners. Both the registry and the [leaderboard](contracts/neo/leaderboard) are deployed on [Neo N3 MainNet](contracts/neo/deployments/mainnet.json). You can test a track as often as you like. Minting sets your fastest complete race as the permanent author time. You can still race with the same wallet to improve your leaderboard time.
 
-Each circuit keeps its records when a new week starts. The three fastest drivers on Track of the Week earn gold, silver and bronze when the week ends. Open **All-time medals** to see how often each of the top ten drivers has finished on the podium. Drivers keep their medals when a track changes hands. The live game still uses local times.
+Chase another driver's ghost or share a challenge link with a friend. Each circuit keeps its records when a new week starts. The three fastest drivers on Track of the Week earn gold, silver and bronze when the week ends. **All-time medals** counts podium finishes across completed weeks. Drivers keep their medals when a track changes hands.
 
 [![Full Gas at the Neon District starting line](docs/full-gas.png)](https://mempolis.com/full-gas)
 

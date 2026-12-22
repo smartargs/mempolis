@@ -2,6 +2,8 @@
 
 A Neo N3 leaderboard for built-in circuits and tracks published through [Full Gas Tracks](../tracks). Anyone can race offline. Publishing requires a verified replay and a wallet signature. The [TestNet update log](../deployments/testnet-updates.json) records the addition of permanent track records at the original leaderboard address.
 
+The [MainNet deployment log](../deployments/mainnet.json) contains both contract addresses and deployment transactions. Paged standings and the all-time medal index use `Storage.Local.FindWithStart`, enabled by [Huyao](https://neo.org/blog/details/4342) at MainNet block 15,990,000. Earlier blocks support `weekly` and `records` for the first ten times, plus `best`, `trackBest` and `medals` for individual drivers.
+
 ## Track records
 
 Every circuit has permanent standings with one best time per wallet. Regular submissions only update track records. A weekly submission also updates the permanent record when faster. A previous record never enters a weekly competition automatically.
@@ -20,7 +22,7 @@ Anyone can call `openWeek()` to record the selection. The first accepted result 
 
 Only each wallet's fastest weekly time counts. Equal times favor the first accepted entry. The author's time and ownership of the circuit have no effect on finishing position. Each podium place awards at most one medal.
 
-The latest week with submissions stays available through its sorted weekly entries. Once it closes, reads include its podium immediately. The next week's first accepted entry writes those podium counts to the historical index once. This works across empty weeks and requires no scheduled transaction. The all-time query merges at most three new winners with the first ten other drivers.
+The latest week with submissions stays available through its sorted weekly entries. Once it closes, reads include its podium immediately. The next week's first accepted entry writes those podium counts to the historical index once. This works across empty weeks and requires no scheduled transaction. The all-time query merges up to three new winners into the historical standings. `allTimePage` returns up to 25 drivers per page.
 
 ## Moderation
 
