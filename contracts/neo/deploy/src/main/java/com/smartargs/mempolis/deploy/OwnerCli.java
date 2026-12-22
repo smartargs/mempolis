@@ -68,13 +68,13 @@ public final class OwnerCli {
         if (neow3j.getNetworkMagic() != network.magic()) throw new IllegalStateException(rpc + " is not " + network.label());
         Account owner = ownerAccount();
         String call = method + "(" + String.join(", ", numbers.stream().map(BigInteger::toString).toList()) + ")";
-        System.out.println("Deed      0x" + deed + " on " + network.label());
+        System.out.println("Deed      " + deed + " on " + network.label());
         System.out.println("Owner     " + owner.getAddress());
         System.out.println("Call      " + call);
         if (dryRun) return;
         if (network == Network.MAINNET) requireTypedConfirmation();
         Hash256 sent = new ContractCalls(neow3j, deed, owner).send(method, numbers.stream().map(n -> (ContractParameter) integer(n)).toArray(ContractParameter[]::new));
-        System.out.println("Done      0x" + sent);
+        System.out.println("Done      " + sent);
     }
 
     private static Account ownerAccount() {

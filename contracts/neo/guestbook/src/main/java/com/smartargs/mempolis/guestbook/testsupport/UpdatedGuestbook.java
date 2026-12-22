@@ -19,6 +19,6 @@ public class UpdatedGuestbook {
     /** How many wallets signed, read from the storage the first version wrote. */
     @Safe
     public static int getCount() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), KEY_COUNT);
+        return Storage.getIntOrZero(KEY_COUNT);
     }
 }

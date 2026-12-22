@@ -13,7 +13,7 @@ final class Chunks {
             int index = held + offset / unit;
             int chunk = index / perChunk + 1;
             int room = (perChunk - index % perChunk) * unit;
-            int take = data.length() - offset < room ? data.length() - offset : room;
+            int take = Math.min(data.length() - offset, room);
             ByteString piece = data.range(offset, take);
             chunks.put(chunk, index % perChunk == 0 ? piece : chunks.get(chunk).concat(piece));
             offset += take;

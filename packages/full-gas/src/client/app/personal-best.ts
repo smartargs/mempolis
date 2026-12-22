@@ -1,5 +1,5 @@
 import { competitionWeek } from '../../competition.ts';
-import { decodeInputs, encodeInputs, rulesKey, type Track } from '../../sim/index.ts';
+import { decodeInputs, encodeInputs, formatTime, rulesKey, type Track } from '../../sim/index.ts';
 import { GhostRun } from '../ghost/index.ts';
 import { base64ToBytes, bytesToBase64, loadBest, saveBest, type StoredBest } from '../storage/index.ts';
 
@@ -8,6 +8,8 @@ export interface RecordResult {
   /** The personal best before this run, or null for a first finish. */
   previousTicks: number | null;
   isBest: boolean;
+  /** This finish improved the active board at display precision and survived the storage write. */
+  saved: StoredBest | null;
 }
 
 /** The player's best run on one track under the current simulation rules. */
@@ -15,7 +17,8 @@ export class PersonalBest {
   private readonly key: string;
   private best: StoredBest | null;
 
-  constructor(private readonly track: Track, private readonly weekly = false, source: 'local' | 'published' = 'local') {
+  constructor(private readonly track: Track, private readonly weekly = false, source: 'local' | 'published' = 'local',
+    private readonly carId?: string) {
     this.key = (source === 'published' ? 'published:' : '') + rulesKey(track);
     this.best = loadBest(this.key);
   }
@@ -42,15 +45,20 @@ export class PersonalBest {
     const isBest = previousTicks === null || finishTicks < previousTicks;
     const savedAt = Date.now();
     const key = 'weekly:' + rulesKey(this.track);
-    const week = this.weekly && loadBest(key);
-    const improved = this.weekly && (!week || competitionWeek(week.savedAt) !== competitionWeek(savedAt) || finishTicks < week.finishTicks);
-    if (!isBest && !improved) return { previousTicks, isBest };
-    const run = { finishTicks, inputs: bytesToBase64(encodeInputs(inputs)), savedAt };
-    if (improved) saveBest(key, run);
+    const week = this.weekly ? loadBest(key) : null;
+    const weeklyTicks = week && Number.isFinite(week.savedAt) && competitionWeek(week.savedAt) === competitionWeek(savedAt)
+      ? week.finishTicks : null;
+    const improved = this.weekly && (weeklyTicks === null || finishTicks < weeklyTicks);
+    if (!isBest && !improved) return { previousTicks, isBest, saved: null };
+    const run = { finishTicks, inputs: bytesToBase64(encodeInputs(inputs)), savedAt, carId: this.carId };
+    let stored = improved && saveBest(key, run);
     if (isBest) {
       this.best = run;
-      saveBest(this.key, this.best);
+      const written = saveBest(this.key, run);
+      if (!this.weekly) stored = written;
     }
-    return { previousTicks, isBest };
+    const prior = this.weekly ? weeklyTicks : previousTicks;
+    const saved = stored && (prior === null || formatTime(finishTicks) !== formatTime(prior)) ? run : null;
+    return { previousTicks, isBest, saved };
   }
 }

@@ -6,6 +6,8 @@ export interface StoredBest {
   /** Base64 of the run-length encoded inputs. */
   inputs: string;
   savedAt: number;
+  /** Cosmetic selected at race start, independent of input verification. */
+  carId?: string;
 }
 
 /** Loads the best run stored under `key`, or null when missing or malformed. */
@@ -21,10 +23,11 @@ export function loadBest(key: string): StoredBest | null {
 }
 
 /** Stores a best run under `key`. A full or disabled storage leaves the run valid for this session only. */
-export function saveBest(key: string, best: StoredBest): void {
+export function saveBest(key: string, best: StoredBest): boolean {
   try {
     localStorage.setItem(STORAGE_PREFIX + 'best:' + key, JSON.stringify(best));
+    return true;
   } catch {
-    return;
+    return false;
   }
 }

@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Chain setup and assertions shared by the contract tests. */
 public final class TestHelper {
 
-    /** Node config for {@code @ContractTest}: the default one with a gas limit high enough to deploy on Neo 3.10. */
+    /** Node config for {@code @ContractTest} with a gas limit high enough for deployment. */
     public static final String NODE_CONFIG = "test.neo-express";
 
     private static final BigInteger GAS_FUNDING = BigInteger.valueOf(100).multiply(BigInteger.TEN.pow(8));
@@ -65,7 +65,7 @@ public final class TestHelper {
                 .signers(AccountSigner.calledByEntry(multiSig));
         Transaction tx = builder.getUnsignedTransaction()
                 .addMultiSigWitness(multiSig.getVerificationScript(), genesis.getSignerAccounts());
-        Await.waitUntilTransactionIsExecuted(tx.send().getSendRawTransaction().getHash(), neow3j);
+        tx.send().await();
     }
 
     /** Sends one contract invocation signed by {@code signer}, without waiting for it. */

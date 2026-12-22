@@ -1,7 +1,6 @@
 package com.smartargs.mempolis.leaderboard;
 
 import io.neow3j.devpack.ByteString;
-import io.neow3j.devpack.Storage;
 import io.neow3j.devpack.StorageMap;
 
 final class Bench {
@@ -18,16 +17,16 @@ final class Bench {
     static boolean contains(int number) {
         if (number < 1) return false;
         int index = number - 1;
-        int mask = new StorageMap(Storage.getReadOnlyContext(), MASKS).getIntOrZero(key(1, index / WIDTH));
+        int mask = new StorageMap(MASKS).getIntOrZero(key(1, index / WIDTH));
         return (mask & (1 << (index % WIDTH))) != 0;
     }
 
     static void set(int first, int last, boolean benched) {
-        StorageMap masks = new StorageMap(Storage.getStorageContext(), MASKS);
+        StorageMap masks = new StorageMap(MASKS);
         int index = first - 1;
         while (index < last) {
             int offset = index % WIDTH;
-            int length = last - index < WIDTH - offset ? last - index : WIDTH - offset;
+            int length = Math.min(last - index, WIDTH - offset);
             update(masks, index / WIDTH, ((1 << length) - 1) << offset, benched);
             index += length;
         }
@@ -52,7 +51,7 @@ final class Bench {
 
     static int next(int after, int count) {
         if (after >= count) return 0;
-        StorageMap masks = new StorageMap(Storage.getReadOnlyContext(), MASKS);
+        StorageMap masks = new StorageMap(MASKS);
         int index = after;
         int level = 1;
         while (true) {

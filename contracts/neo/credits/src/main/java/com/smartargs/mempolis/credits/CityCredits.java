@@ -6,7 +6,6 @@ import io.neow3j.devpack.Hash256;
 import io.neow3j.devpack.Helper;
 import io.neow3j.devpack.Runtime;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.ContractSourceCode;
 import io.neow3j.devpack.annotations.DisplayName;
@@ -65,7 +64,7 @@ public class CityCredits {
     public static void deploy(Object data, boolean update) {
         if (update) return;
         if (data == null || !Hash160.isValid(data) || ((Hash160) data).isZero()) Helper.abort("CC: bad owner");
-        Storage.put(Storage.getStorageContext(), KEY_OWNER, (Hash160) data);
+        Storage.put(KEY_OWNER, (Hash160) data);
     }
 
     /**
@@ -81,9 +80,8 @@ public class CityCredits {
         if (epoch != getEpoch() + 1) Helper.abort("CC: bad epoch");
         if (root == null || !Hash256.isValid(root) || new Hash256(root).isZero()) Helper.abort("CC: bad root");
 
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, KEY_EPOCH, epoch);
-        Storage.put(ctx, KEY_ROOT, root);
+        Storage.put(KEY_EPOCH, epoch);
+        Storage.put(KEY_ROOT, root);
 
         onRootPosted.fire(epoch, root);
     }
@@ -102,7 +100,7 @@ public class CityCredits {
         requireWitness(wallet);
         requireInCurrentRoot(wallet, earned, index, proof);
 
-        StorageMap balances = new StorageMap(Storage.getStorageContext(), PREFIX_BALANCE);
+        StorageMap balances = new StorageMap(PREFIX_BALANCE);
         int amount = earned - balances.getIntOrZero(wallet);
         if (amount <= 0) Helper.abort("CC: nothing to claim");
 
@@ -128,26 +126,26 @@ public class CityCredits {
     /** The account that posts roots and can update the contract. */
     @Safe
     public static Hash160 getOwner() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), KEY_OWNER);
+        return Storage.getHash160(KEY_OWNER);
     }
 
     /** How many roots have been posted. */
     @Safe
     public static int getEpoch() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), KEY_EPOCH);
+        return Storage.getIntOrZero(KEY_EPOCH);
     }
 
     /** The current Merkle root, or null before the first one. */
     @Safe
     public static ByteString getRoot() {
-        return Storage.get(Storage.getReadOnlyContext(), KEY_ROOT);
+        return Storage.get(KEY_ROOT);
     }
 
     /** The credits {@code wallet} has claimed. */
     @Safe
     public static int balanceOf(Hash160 wallet) {
         requireValidWallet(wallet);
-        return new StorageMap(Storage.getReadOnlyContext(), PREFIX_BALANCE).getIntOrZero(wallet);
+        return new StorageMap(PREFIX_BALANCE).getIntOrZero(wallet);
     }
 
     private static void requireFirstCall() {

@@ -9,7 +9,6 @@ import io.neow3j.devpack.List;
 import io.neow3j.devpack.Map;
 import io.neow3j.devpack.Runtime;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.*;
 import io.neow3j.devpack.constants.CallFlags;
@@ -83,9 +82,8 @@ public class FullGasLeaderboard {
         if (args.length != 2) Helper.abort("LB: bad deployment");
         check((Hash160) args[0]);
         check((Hash160) args[1]);
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, ADMIN, (Hash160) args[0]);
-        Storage.put(ctx, TRACKS, (Hash160) args[1]);
+        Storage.put(ADMIN, (Hash160) args[0]);
+        Storage.put(TRACKS, (Hash160) args[1]);
     }
 
     private static void firstCall() {
@@ -127,7 +125,7 @@ public class FullGasLeaderboard {
     public static void setBanned(Hash160 driver, boolean banned) {
         owned();
         check(driver);
-        StorageMap bans = new StorageMap(Storage.getStorageContext(), BANNED);
+        StorageMap bans = new StorageMap(BANNED);
         if (banned) bans.put(driver.toByteString(), 1);
         else bans.delete(driver.toByteString());
         onDriverBanChanged.fire(driver, banned);
@@ -137,7 +135,7 @@ public class FullGasLeaderboard {
     @Safe
     public static boolean isBanned(Hash160 driver) {
         check(driver);
-        return new StorageMap(Storage.getReadOnlyContext(), BANNED).get(driver.toByteString()) != null;
+        return new StorageMap(BANNED).get(driver.toByteString()) != null;
     }
 
     private static void requireDriver(Hash160 driver) {
@@ -152,13 +150,12 @@ public class FullGasLeaderboard {
         week = integer(week);
         int lap = Standings.time(week, driver);
         if (lap == 0) Helper.abort("LB: no result");
-        StorageContext ctx = Storage.getStorageContext();
         ByteString id = weekTrack(week);
-        StorageMap targets = new StorageMap(ctx, TARGET);
-        Voids.lap(ctx, week, id, driver, lap);
+        StorageMap targets = new StorageMap(TARGET);
+        Voids.lap(week, id, driver, lap);
         Hash160 leader = Voids.weekLeader(week);
-        StorageMap first = new StorageMap(ctx, FIRST);
-        StorageMap fastest = new StorageMap(ctx, FASTEST);
+        StorageMap first = new StorageMap(FIRST);
+        StorageMap fastest = new StorageMap(FASTEST);
         if (leader == null) {
             first.delete(week);
             fastest.delete(week);
@@ -176,7 +173,7 @@ public class FullGasLeaderboard {
         check(driver);
         if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
         if (Standings.personal(id, driver) == 0) Helper.abort("LB: no result");
-        Voids.score(Storage.getStorageContext(), id, driver);
+        Voids.score(id, driver);
         onScoreVoided.fire(id, driver);
     }
 
@@ -186,11 +183,11 @@ public class FullGasLeaderboard {
 
     /** Account authorized to update this contract. */
     @Safe
-    public static Hash160 getOwner() { return Storage.getHash160(Storage.getReadOnlyContext(), ADMIN); }
+    public static Hash160 getOwner() { return Storage.getHash160(ADMIN); }
 
     /** Permanent track registry. */
     @Safe
-    public static Hash160 getTracks() { return Storage.getHash160(Storage.getReadOnlyContext(), TRACKS); }
+    public static Hash160 getTracks() { return Storage.getHash160(TRACKS); }
 
     /** Number of complete UTC weeks since Monday 5 January 1970. */
     @Safe
@@ -261,25 +258,24 @@ public class FullGasLeaderboard {
             active = Rotation.token(getTracks(), index);
         }
         if (active == null || !active.equals(id)) Helper.abort("LB: wrong track");
-        StorageContext ctx = Storage.getStorageContext();
-        StorageMap targets = new StorageMap(ctx, TARGET);
+        StorageMap targets = new StorageMap(TARGET);
         int prior = targets.getIntOrZero(id);
         if (prior != 0 && prior != target) Helper.abort("LB: wrong target");
         int old = Standings.time(week, driver);
         if (old > 0 && lap >= old) Helper.abort("LB: no improvement");
         ByteString key = new CryptoLib().sha256(id.concat(replay));
-        StorageMap used = new StorageMap(ctx, USED);
+        StorageMap used = new StorageMap(USED);
         if (used.get(key) != null) Helper.abort("LB: duplicate lap");
         verify(driver, week, id, target, lap, replay, proof);
         if (index > 0) Rotation.pin(week, index, id);
         used.put(key, 1);
         if (prior == 0) targets.put(id, target);
-        Podium.begin(ctx, week);
+        Podium.begin(week);
         Standings.save(week, id, driver, old, lap);
-        StorageMap fastest = new StorageMap(ctx, FASTEST);
+        StorageMap fastest = new StorageMap(FASTEST);
         if (fastest.getIntOrZero(week) == 0 || lap < fastest.getIntOrZero(week)) {
             fastest.put(week, lap);
-            new StorageMap(ctx, FIRST).put(week, driver);
+            new StorageMap(FIRST).put(week, driver);
         }
         if (index > 0) featured.fire(week, id);
         posted.fire(week, id, driver, lap, replay);
@@ -296,7 +292,7 @@ public class FullGasLeaderboard {
         int old = Standings.personal(id, driver);
         if (old > 0 && lap >= old) Helper.abort("LB: no improvement");
         ByteString key = new CryptoLib().sha256(id.concat(replay));
-        StorageMap used = new StorageMap(Storage.getStorageContext(), USED);
+        StorageMap used = new StorageMap(USED);
         if (used.get(key) != null) Helper.abort("LB: duplicate lap");
         verify(driver, builtIn ? -1 : 0, id, 0, lap, replay, proof);
         used.put(key, 1);
@@ -324,7 +320,7 @@ public class FullGasLeaderboard {
     @Safe
     public static Hash160 winner(int week) {
         if (week >= currentWeek()) return null;
-        return new StorageMap(Storage.getReadOnlyContext(), FIRST).getHash160(integer(week));
+        return new StorageMap(FIRST).getHash160(integer(week));
     }
 
     /** Personal weekly time in milliseconds or zero. */
@@ -357,7 +353,43 @@ public class FullGasLeaderboard {
         return Standings.top(week, null);
     }
 
+    /** Revision, up to 25 weekly rows and the next inclusive cursor. Start with empty bytes. */
+    @Safe
+    public static Object[] weeklyPage(int week, ByteString start) {
+        week = integer(week);
+        if (week < 1) Helper.abort("LB: bad week");
+        return Standings.page(week, null, start);
+    }
+
+    /** Revision, up to 25 lifetime rows and the next inclusive cursor. Start with empty bytes. */
+    @Safe
+    public static Object[] recordsPage(ByteString id, ByteString start) {
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        return Standings.page(0, id, start);
+    }
+
+    /** Revision, rows counted through this driver, next cursor and weekly time. Sum counts at the same revision. */
+    @Safe
+    public static Object[] weeklyRank(int week, Hash160 driver, ByteString start) {
+        check(driver);
+        week = integer(week);
+        if (week < 1) Helper.abort("LB: bad week");
+        return Standings.rank(week, null, driver, start);
+    }
+
+    /** Same bounded rank read for a permanent record. Zero time means no published result. */
+    @Safe
+    public static Object[] recordRank(ByteString id, Hash160 driver, ByteString start) {
+        check(driver);
+        if (id == null || id.length() != 32) Helper.abort("LB: bad hash");
+        return Standings.rank(0, id, driver, start);
+    }
+
     /** Ten most decorated wallets, ordered by total, gold, silver, then wallet bytes. */
     @Safe
     public static List<Object[]> allTime() { return Podium.allTime(); }
+
+    /** Revision, up to 25 medal holders and the next inclusive cursor. Start with empty bytes. */
+    @Safe
+    public static Object[] allTimePage(ByteString start) { return Podium.page(start, 25); }
 }

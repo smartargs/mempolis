@@ -9,6 +9,8 @@ export interface Draft {
   time: 'day' | 'night';
   surface?: 'city' | 'dirt';
   laps?: number;
+  /** Opt in to a circular road. Moving a cardinal point returns the draft to normal spline editing. */
+  circle?: boolean;
   /** Millionths of a lap from the first point. Omitted for the original start. */
   start?: number;
   points: Anchor[];
@@ -28,6 +30,13 @@ export function trackNameIssue(value: string): string | null {
   return null;
 }
 
+function isCircle({ circle, points }: Draft): boolean {
+  if (!circle || points.length !== 4) return false;
+  const [[x, y], [a, b], [c, d], [e, f]] = points;
+  const radius = b - y;
+  return radius > 0 && Math.abs(a - x) === radius && c === x && d === y + 2 * radius && e === 2 * x - a && b === f;
+}
+
 /** Reject malformed imports and strip unrelated data before persistence. */
 export function parseDraft(value: unknown): Draft {
   if (!value || typeof value !== 'object') throw new Error('Invalid draft.');
@@ -42,6 +51,7 @@ export function parseDraft(value: unknown): Draft {
   const laps = lapCount((value as Draft).laps);
   const start = startPosition((value as Draft).start);
   const draft: Draft = { name, time, surface, points };
+  if ((value as Draft).circle === true && isCircle(value as Draft)) draft.circle = true;
   if (laps > 1) draft.laps = laps;
   if (start) draft.start = start;
   return draft;
@@ -58,6 +68,7 @@ export function layoutOf(draft: Draft): string {
   const laps = lapCount(draft.laps);
   if (laps > 1) options.push(laps);
   const start = startPosition(draft.start);
+  if (isCircle(draft)) return JSON.stringify([4, offsets[1], start, ...options]);
   if (!start && offsets.length <= 24 && offsets.every(p => p.every(Number.isInteger))) return JSON.stringify([1, offsets, ...options]);
   const stride = 4 * GRID.height;
   const packed = offsets.map(([x, y]) => (x + GRID.width) * 2 * stride + (y + GRID.height) * 2);
@@ -70,6 +81,7 @@ export function sketch(draft: Draft): Track {
     id: 'custom-' + layoutOf(draft), name: draft.name.trim(), time: draft.time, surface: draft.surface ?? 'city', version: 1, width: 160,
     laps: lapCount(draft.laps),
     start: draft.start,
+    circle: isCircle(draft),
     points: relative(draft).map(([x, y]) => [x * GRID.tile, y * GRID.tile]),
   });
 }

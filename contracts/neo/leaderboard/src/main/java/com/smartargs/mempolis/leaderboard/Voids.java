@@ -5,34 +5,36 @@ import io.neow3j.devpack.Hash160;
 import io.neow3j.devpack.Iterator;
 import io.neow3j.devpack.List;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.constants.FindOptions;
 
 final class Voids {
-    static void lap(StorageContext ctx, int week, ByteString id, Hash160 driver, int lap) {
+    static void lap(int week, ByteString id, Hash160 driver, int lap) {
         List<Hash160> before = week == Podium.pending() ? null : Podium.drivers(week);
         ByteString prefix = Standings.digits(week);
         ByteString key = prefix.concat(driver);
-        StorageMap order = new StorageMap(ctx, Standings.ORDER);
-        new StorageMap(ctx, Standings.WEEKLY)
+        StorageMap order = new StorageMap(Standings.ORDER);
+        new StorageMap(Standings.WEEKLY)
                 .delete(prefix.concat(Standings.digits(lap)).concat(Standings.digits(order.getIntOrZero(key))));
         order.delete(key);
-        new StorageMap(ctx, Standings.TIME).delete(key);
-        History.removeWeek(ctx, id, driver, week, lap);
-        if (before != null) Podium.replace(ctx, id, before, Podium.drivers(week));
+        new StorageMap(Standings.TIME).delete(key);
+        Standings.advance(week, null);
+        History.removeWeek(id, driver, week, lap);
+        if (before != null) Podium.replace(id, before, Podium.drivers(week));
+        Podium.corrected(week);
     }
 
-    static void score(StorageContext ctx, ByteString id, Hash160 driver) {
+    static void score(ByteString id, Hash160 driver) {
         ByteString key = id.concat(driver);
-        StorageMap order = new StorageMap(ctx, Standings.POSITION);
-        new StorageMap(ctx, Standings.CIRCUIT).delete(id.concat(Standings.digits(Standings.personal(id, driver)))
+        StorageMap order = new StorageMap(Standings.POSITION);
+        new StorageMap(Standings.CIRCUIT).delete(id.concat(Standings.digits(Standings.personal(id, driver)))
                 .concat(Standings.digits(order.getIntOrZero(key))));
         order.delete(key);
-        new StorageMap(ctx, Standings.PERSONAL).delete(key);
-        History.restore(ctx, id, driver);
-        StorageMap record = new StorageMap(ctx, Standings.RECORD);
-        StorageMap holder = new StorageMap(ctx, Standings.HOLDER);
+        new StorageMap(Standings.PERSONAL).delete(key);
+        Standings.advance(0, id);
+        History.restore(id, driver);
+        StorageMap record = new StorageMap(Standings.RECORD);
+        StorageMap holder = new StorageMap(Standings.HOLDER);
         Hash160 leader = first(new ByteString(Standings.CIRCUIT).concat(id));
         if (leader == null) {
             record.delete(id);
@@ -48,7 +50,7 @@ final class Voids {
     }
 
     private static Hash160 first(ByteString prefix) {
-        Iterator<Hash160> drivers = (Iterator<Hash160>) Storage.find(Storage.getReadOnlyContext(), prefix, FindOptions.ValuesOnly);
+        Iterator<Hash160> drivers = (Iterator<Hash160>) Storage.find(prefix, FindOptions.ValuesOnly);
         return drivers.next() ? drivers.get() : null;
     }
 }

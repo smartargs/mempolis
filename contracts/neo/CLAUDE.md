@@ -17,8 +17,8 @@ neow3j contracts, one Gradle module per contract, with shared test code in `test
 - Guard every state-changing method with `Runtime.getInvocationCounter() != 1`. The one exception is `transfer` of a tradable NFT, which marketplaces batch; it must finish its state before it calls the recipient.
 - Validate everything, then write state, then fire the event, then call out. Never call out before state is final.
 - Revert with `Helper.abort("XX: reason")`, using one short prefix per contract. Never Java `assert` or `throw`: they are catchable and cost more.
-- Read methods are `@Safe` and use `Storage.getReadOnlyContext()`.
-- Statics run on every invocation and cost gas. Keys and prefixes are inlined `static final int` constants; build `StorageContext` and `StorageMap` inside the method that needs them.
+- Read methods are `@Safe`. Use the local `Storage` getters or a prefix-only `StorageMap`.
+- Statics run on every invocation and cost gas. Keys and prefixes are inlined `static final int` constants. Build each `StorageMap` inside the method that needs it.
 - Storage prefixes are single bytes and none is a prefix of another. Composite keys are fixed width.
 - Never collect unbounded storage into an array. Page it or return an iterator.
 - Cap the length of any stored string; front-ends treat it as untrusted.
@@ -37,7 +37,7 @@ neow3j contracts, one Gradle module per contract, with shared test code in `test
 - The contract hash depends on the sender, the NEF checksum and the manifest name, so renaming changes the address.
 - `neow3jVersion` lives in `gradle.properties` and drives both the plugin and the libraries. Bumping it changes the NEF and can change the test node image, so re-run all tests.
 - `Runtime.checkWitness` with `CalledByEntry` does not reach a contract called by another contract. A forwarding contract therefore cannot act for the wallet that signed the call to it.
-- A `@ContractTest` needs `configFile = TestHelper.NODE_CONFIG`, or the Neo 3.10 node refuses the deploy with `Insufficient GAS`.
+- A `@ContractTest` needs `configFile = TestHelper.NODE_CONFIG` for the higher RPC gas limit used during deployment.
 - Build the extension with `new ContractTestExtension(new ReadyNeoExpressContainer())`. The node's port can open before its RPC methods work, and a warm test JVM then fails on its first call with "The given key was not present in the dictionary".
 
 ## Tests

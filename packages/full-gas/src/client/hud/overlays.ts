@@ -38,16 +38,10 @@ export class Overlays {
     requireElement<HTMLButtonElement>('start').addEventListener('click', onStart);
   }
 
-  /** Hides every overlay, for racing. */
-  hideAll(): void {
-    this.title.classList.add('hidden');
-    this.countdown.classList.add('hidden');
-    this.finish.classList.add('hidden');
-  }
-
   /** Shows a countdown number. */
   showCountdown(text: string): void {
     this.title.classList.add('hidden');
+    this.finish.classList.add('hidden');
     this.countdown.textContent = text;
     this.countdown.classList.remove('hidden');
   }

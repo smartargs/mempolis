@@ -10,7 +10,6 @@ import io.neow3j.devpack.List;
 import io.neow3j.devpack.Map;
 import io.neow3j.devpack.Runtime;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.ContractSourceCode;
 import io.neow3j.devpack.annotations.DisplayName;
@@ -181,12 +180,11 @@ public class MempolisDeed {
         int styles = integerOf(args[4]);
         if (styles < 1 || styles > MAX_STYLES) Helper.abort("DD: bad styles");
 
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, Keys.OWNER, (Hash160) args[0]);
-        Storage.put(ctx, Keys.GATE, (ByteString) args[1]);
-        Storage.put(ctx, Keys.GUESTBOOK, (Hash160) args[2]);
-        Storage.put(ctx, Keys.TREASURY, (Hash160) args[3]);
-        Storage.put(ctx, Keys.STYLES, styles);
+        Storage.put(Keys.OWNER, (Hash160) args[0]);
+        Storage.put(Keys.GATE, (ByteString) args[1]);
+        Storage.put(Keys.GUESTBOOK, (Hash160) args[2]);
+        Storage.put(Keys.TREASURY, (Hash160) args[3]);
+        Storage.put(Keys.STYLES, styles);
     }
 
     /**
@@ -217,14 +215,13 @@ public class MempolisDeed {
     public static int skipTaken(int places) {
         requireFirstCall();
         if (places < 1 || places > MAX_BATCH) Helper.abort("DD: bad batch");
-        StorageContext ctx = Storage.getStorageContext();
-        int start = Storage.getIntOrZero(ctx, Keys.QUEUE_NEXT), length = queueLength();
-        int end = start + places < length ? start + places : length;
+        int start = Storage.getIntOrZero(Keys.QUEUE_NEXT), length = queueLength();
+        int end = Math.min(start + places, length);
         int place = start;
         while (place < end && claimOn(queueAt(place + 1)) != 0) place++;
         if (place == start) Helper.abort("DD: nothing to skip");
 
-        Storage.put(ctx, Keys.QUEUE_NEXT, place);
+        Storage.put(Keys.QUEUE_NEXT, place);
         return place - start;
     }
 
@@ -270,7 +267,7 @@ public class MempolisDeed {
         int number = requireOwnDeed(wallet);
         if (look == null || look.length() == 0 || look.length() > MAX_LOOK_BYTES) Helper.abort("DD: bad look");
 
-        new StorageMap(Storage.getStorageContext(), Keys.LOOK_OF).put(number, look);
+        new StorageMap(Keys.LOOK_OF).put(number, look);
 
         onLookChanged.fire(number, look);
     }
@@ -286,7 +283,7 @@ public class MempolisDeed {
         int number = requireOwnDeed(wallet);
         if (status == null || status.length() > MAX_STATUS_BYTES) Helper.abort("DD: bad status");
 
-        StorageMap statuses = new StorageMap(Storage.getStorageContext(), Keys.STATUS_OF);
+        StorageMap statuses = new StorageMap(Keys.STATUS_OF);
         if (status.length() == 0) statuses.delete(number);
         else statuses.put(number, status);
 
@@ -313,9 +310,8 @@ public class MempolisDeed {
             if (info > MAX_LOT_INFO || tier < TIER_STANDARD || tier > TIER_VIP) Helper.abort("DD: bad lot info");
         }
 
-        StorageContext ctx = Storage.getStorageContext();
-        Chunks.append(new StorageMap(ctx, Keys.LOT_INFO), first - 1, infos, 1, LOTS_PER_CHUNK);
-        Storage.put(ctx, Keys.LOTS, last);
+        Chunks.append(new StorageMap(Keys.LOT_INFO), first - 1, infos, 1, LOTS_PER_CHUNK);
+        Storage.put(Keys.LOTS, last);
 
         onLotsRegistered.fire(first, last);
     }
@@ -333,7 +329,7 @@ public class MempolisDeed {
         if (first != queueLength() + 1) Helper.abort("DD: bad first place");
         if (lots == null || lots.length == 0 || lots.length > MAX_BATCH) Helper.abort("DD: bad batch");
         int registered = lotCount();
-        StorageMap infos = new StorageMap(Storage.getReadOnlyContext(), Keys.LOT_INFO);
+        StorageMap infos = new StorageMap(Keys.LOT_INFO);
         Map<Integer, ByteString> read = new Map<>();
         ByteString places = null;
         for (int i = 0; i < lots.length; i++) {
@@ -346,10 +342,9 @@ public class MempolisDeed {
             places = places == null ? place : places.concat(place);
         }
 
-        StorageContext ctx = Storage.getStorageContext();
-        Chunks.append(new StorageMap(ctx, Keys.QUEUE_AT), first - 1, places, PLACE_BYTES, PLACES_PER_CHUNK);
+        Chunks.append(new StorageMap(Keys.QUEUE_AT), first - 1, places, PLACE_BYTES, PLACES_PER_CHUNK);
         int last = first + lots.length - 1;
-        Storage.put(ctx, Keys.QUEUE_LENGTH, last);
+        Storage.put(Keys.QUEUE_LENGTH, last);
 
         onLotsQueued.fire(first, last);
     }
@@ -366,7 +361,7 @@ public class MempolisDeed {
         if (kind < PRICE_NEWCOMER || kind > PRICE_RESTYLE) Helper.abort("DD: bad price kind");
         if (amount < 0) Helper.abort("DD: bad amount");
 
-        new StorageMap(Storage.getStorageContext(), Keys.PRICE).put(kind, amount);
+        new StorageMap(Keys.PRICE).put(kind, amount);
 
         onPriceChanged.fire(kind, amount);
     }
@@ -382,7 +377,7 @@ public class MempolisDeed {
         requireOwner();
         if (ring <= openRing() || ring > MAX_RING) Helper.abort("DD: bad ring");
 
-        Storage.put(Storage.getStorageContext(), Keys.OPEN_RING, ring);
+        Storage.put(Keys.OPEN_RING, ring);
 
         onRingOpened.fire(ring);
     }
@@ -400,7 +395,7 @@ public class MempolisDeed {
             Helper.abort("DD: guestbook open");
         }
 
-        Storage.put(Storage.getStorageContext(), Keys.PHASE, phase);
+        Storage.put(Keys.PHASE, phase);
 
         onPhaseChanged.fire(phase);
     }
@@ -415,7 +410,7 @@ public class MempolisDeed {
         requireOwner();
         if (styles <= styleCount() || styles > MAX_STYLES) Helper.abort("DD: bad styles");
 
-        Storage.put(Storage.getStorageContext(), Keys.STYLES, styles);
+        Storage.put(Keys.STYLES, styles);
 
         onStylesChanged.fire(styles);
     }
@@ -430,7 +425,7 @@ public class MempolisDeed {
         requireOwner();
         if (!isAccount(treasury) || treasury.equals(Runtime.getExecutingScriptHash())) Helper.abort("DD: bad treasury");
 
-        Storage.put(Storage.getStorageContext(), Keys.TREASURY, treasury);
+        Storage.put(Keys.TREASURY, treasury);
 
         onTreasuryChanged.fire(treasury);
     }
@@ -445,7 +440,7 @@ public class MempolisDeed {
         requireOwner();
         if (!isPublicKey(gate)) Helper.abort("DD: bad gate");
 
-        Storage.put(Storage.getStorageContext(), Keys.GATE, gate.toByteString());
+        Storage.put(Keys.GATE, gate.toByteString());
 
         onGateChanged.fire(gate);
     }
@@ -484,7 +479,7 @@ public class MempolisDeed {
     /** How many deeds exist, which is how many wallets have claimed. */
     @Safe
     public static int totalSupply() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.CLAIMS);
+        return Storage.getIntOrZero(Keys.CLAIMS);
     }
 
     /** 1 if {@code owner} holds a deed, else 0. */
@@ -498,13 +493,13 @@ public class MempolisDeed {
     public static Iterator<ByteString> tokensOf(Hash160 owner) {
         requireValidWallet(owner);
         ByteString prefix = new ByteString(Keys.NUMBER_OF).concat(owner);
-        return (Iterator<ByteString>) Storage.find(Storage.getReadOnlyContext(), prefix, FindOptions.ValuesOnly);
+        return (Iterator<ByteString>) Storage.find(prefix, FindOptions.ValuesOnly);
     }
 
     /** Every token id, in the order of their storage keys, which is not claim order. */
     @Safe
     public static Iterator<ByteString> tokens() {
-        return (Iterator<ByteString>) Storage.find(Storage.getReadOnlyContext(), Keys.WALLET_OF,
+        return (Iterator<ByteString>) Storage.find(Keys.WALLET_OF,
                 FindOptions.KeysOnly | FindOptions.RemovePrefix);
     }
 
@@ -512,7 +507,7 @@ public class MempolisDeed {
     @Safe
     public static Hash160 ownerOf(ByteString tokenId) {
         if (tokenId == null) Helper.abort("DD: bad token");
-        return new StorageMap(Storage.getReadOnlyContext(), Keys.WALLET_OF).getHash160(tokenId);
+        return new StorageMap(Keys.WALLET_OF).getHash160(tokenId);
     }
 
     /** The NEP-11 properties of token {@code tokenId}: name, lot, style and founder number. */
@@ -532,20 +527,19 @@ public class MempolisDeed {
     @Safe
     public static int numberOf(Hash160 wallet) {
         requireValidWallet(wallet);
-        return new StorageMap(Storage.getReadOnlyContext(), Keys.NUMBER_OF).getIntOrZero(wallet);
+        return new StorageMap(Keys.NUMBER_OF).getIntOrZero(wallet);
     }
 
     /** The deed with claim number {@code number}, or null. */
     @Safe
     public static Deed deedAt(int number) {
-        StorageContext ctx = Storage.getReadOnlyContext();
-        Hash160 wallet = new StorageMap(ctx, Keys.WALLET_OF).getHash160(number);
+        Hash160 wallet = new StorageMap(Keys.WALLET_OF).getHash160(number);
         if (wallet == null) return null;
-        return new Deed(number, wallet, new StorageMap(ctx, Keys.LOT_OF).getIntOrZero(number),
-                new StorageMap(ctx, Keys.STYLE_OF).getIntOrZero(number),
-                new StorageMap(ctx, Keys.FOUNDER_OF).getIntOrZero(number),
-                new StorageMap(ctx, Keys.LOOK_OF).get(number),
-                new StorageMap(ctx, Keys.STATUS_OF).getString(number));
+        return new Deed(number, wallet, new StorageMap(Keys.LOT_OF).getIntOrZero(number),
+                new StorageMap(Keys.STYLE_OF).getIntOrZero(number),
+                new StorageMap(Keys.FOUNDER_OF).getIntOrZero(number),
+                new StorageMap(Keys.LOOK_OF).get(number),
+                new StorageMap(Keys.STATUS_OF).getString(number));
     }
 
     /**
@@ -558,8 +552,7 @@ public class MempolisDeed {
     public static List<Deed> deeds(int from, int count) {
         if (from < 1 || count < 1 || count > MAX_PAGE) Helper.abort("DD: bad page");
         List<Deed> page = new List<>();
-        int last = from + count - 1, supply = totalSupply();
-        if (last > supply) last = supply;
+        int last = Math.min(from + count - 1, totalSupply());
         for (int number = from; number <= last; number++) page.add(deedAt(number));
         return page;
     }
@@ -579,7 +572,7 @@ public class MempolisDeed {
     /** The claim number of the deed on lot {@code lot}, or 0 if the lot is free. */
     @Safe
     public static int claimOn(int lot) {
-        return new StorageMap(Storage.getReadOnlyContext(), Keys.TAKEN).getIntOrZero(lot);
+        return new StorageMap(Keys.TAKEN).getIntOrZero(lot);
     }
 
     /** The lot the next free or newcomer claim gets, skipping taken lots, or 0 when the queue is used up. */
@@ -592,7 +585,7 @@ public class MempolisDeed {
     @Safe
     public static int queueAt(int place) {
         if (place < 1 || place > queueLength()) return 0;
-        ByteString chunk = new StorageMap(Storage.getReadOnlyContext(), Keys.QUEUE_AT).get((place - 1) / PLACES_PER_CHUNK + 1);
+        ByteString chunk = new StorageMap(Keys.QUEUE_AT).get((place - 1) / PLACES_PER_CHUNK + 1);
         int at = (place - 1) % PLACES_PER_CHUNK * PLACE_BYTES;
         return (chunk.get(at) & BYTE_MASK) + (chunk.get(at + 1) & BYTE_MASK) * BYTE_VALUES;
     }
@@ -600,61 +593,61 @@ public class MempolisDeed {
     /** How many lots are registered. */
     @Safe
     public static int lotCount() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.LOTS);
+        return Storage.getIntOrZero(Keys.LOTS);
     }
 
     /** How many lots have ever been queued. */
     @Safe
     public static int queueLength() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.QUEUE_LENGTH);
+        return Storage.getIntOrZero(Keys.QUEUE_LENGTH);
     }
 
     /** The outermost ring open to chosen claims. */
     @Safe
     public static int openRing() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.OPEN_RING);
+        return Storage.getIntOrZero(Keys.OPEN_RING);
     }
 
     /** The current phase: {@link #PHASE_CLOSED}, {@link #PHASE_FOUNDERS} or {@link #PHASE_OPEN}. */
     @Safe
     public static int phase() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.PHASE);
+        return Storage.getIntOrZero(Keys.PHASE);
     }
 
     /** The price of {@code kind} in GAS fractions; 0 when that sale is stopped. */
     @Safe
     public static int priceOf(int kind) {
-        return new StorageMap(Storage.getReadOnlyContext(), Keys.PRICE).getIntOrZero(kind);
+        return new StorageMap(Keys.PRICE).getIntOrZero(kind);
     }
 
     /** How many house styles there are; styles are numbered from 0. */
     @Safe
     public static int styleCount() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.STYLES);
+        return Storage.getIntOrZero(Keys.STYLES);
     }
 
     /** The account that runs the registry, prices and phases and can update the contract. */
     @Safe
     public static Hash160 getOwner() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), Keys.OWNER);
+        return Storage.getHash160(Keys.OWNER);
     }
 
     /** The public key whose vouchers allow a free claim. */
     @Safe
     public static ECPoint getGate() {
-        return new ECPoint(Storage.get(Storage.getReadOnlyContext(), Keys.GATE));
+        return new ECPoint(Storage.get(Keys.GATE));
     }
 
     /** The founders' guestbook of this city. */
     @Safe
     public static Hash160 getGuestbook() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), Keys.GUESTBOOK);
+        return Storage.getHash160(Keys.GUESTBOOK);
     }
 
     /** Where every payment goes. */
     @Safe
     public static Hash160 getTreasury() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), Keys.TREASURY);
+        return Storage.getHash160(Keys.TREASURY);
     }
 
     private static int requireMayClaim(Hash160 wallet) {
@@ -673,10 +666,9 @@ public class MempolisDeed {
         int ring = ringOf(lot);
         boolean opens = ring > openRing();
 
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, Keys.QUEUE_NEXT, place);
-        if (opens) Storage.put(ctx, Keys.OPEN_RING, ring);
-        int number = mint(ctx, wallet, lot, 0, founder);
+        Storage.put(Keys.QUEUE_NEXT, place);
+        if (opens) Storage.put(Keys.OPEN_RING, ring);
+        int number = mint(wallet, lot, 0, founder);
 
         if (opens) onRingOpened.fire(ring);
         return number;
@@ -684,7 +676,7 @@ public class MempolisDeed {
 
     private static int nextFreePlace() {
         int length = queueLength();
-        for (int place = Storage.getIntOrZero(Storage.getReadOnlyContext(), Keys.QUEUE_NEXT) + 1; place <= length; place++) {
+        for (int place = Storage.getIntOrZero(Keys.QUEUE_NEXT) + 1; place <= length; place++) {
             if (claimOn(queueAt(place)) == 0) return place;
         }
         return 0;
@@ -700,14 +692,14 @@ public class MempolisDeed {
         requireStyle(style);
         requirePrice(PRICE_CHOSEN, amount);
 
-        mint(Storage.getStorageContext(), wallet, lot, style, founder);
+        mint(wallet, lot, style, founder);
     }
 
     private static void restyle(Hash160 wallet, int amount, int style) {
         int number = numberOf(wallet);
         if (number == 0) Helper.abort("DD: no deed");
         requireStyle(style);
-        StorageMap styles = new StorageMap(Storage.getStorageContext(), Keys.STYLE_OF);
+        StorageMap styles = new StorageMap(Keys.STYLE_OF);
         if (styles.getIntOrZero(number) == style) Helper.abort("DD: same style");
         requirePrice(PRICE_RESTYLE, amount);
 
@@ -716,15 +708,15 @@ public class MempolisDeed {
         onStyleChanged.fire(number, style);
     }
 
-    private static int mint(StorageContext ctx, Hash160 wallet, int lot, int style, int founder) {
-        int number = Storage.getIntOrZero(ctx, Keys.CLAIMS) + 1;
-        Storage.put(ctx, Keys.CLAIMS, number);
-        new StorageMap(ctx, Keys.NUMBER_OF).put(wallet, number);
-        new StorageMap(ctx, Keys.WALLET_OF).put(number, wallet);
-        new StorageMap(ctx, Keys.LOT_OF).put(number, lot);
-        new StorageMap(ctx, Keys.TAKEN).put(lot, number);
-        if (style != 0) new StorageMap(ctx, Keys.STYLE_OF).put(number, style);
-        if (founder != 0) new StorageMap(ctx, Keys.FOUNDER_OF).put(number, founder);
+    private static int mint(Hash160 wallet, int lot, int style, int founder) {
+        int number = Storage.getIntOrZero(Keys.CLAIMS) + 1;
+        Storage.put(Keys.CLAIMS, number);
+        new StorageMap(Keys.NUMBER_OF).put(wallet, number);
+        new StorageMap(Keys.WALLET_OF).put(number, wallet);
+        new StorageMap(Keys.LOT_OF).put(number, lot);
+        new StorageMap(Keys.TAKEN).put(lot, number);
+        if (style != 0) new StorageMap(Keys.STYLE_OF).put(number, style);
+        if (founder != 0) new StorageMap(Keys.FOUNDER_OF).put(number, founder);
 
         onTransfer.fire(null, wallet, 1, new ByteString(number));
         onClaimed.fire(wallet, number, lot, style);
@@ -739,7 +731,7 @@ public class MempolisDeed {
 
     private static int lotInfo(int lot) {
         if (lot < 1 || lot > lotCount()) return 0;
-        ByteString chunk = new StorageMap(Storage.getReadOnlyContext(), Keys.LOT_INFO).get((lot - 1) / LOTS_PER_CHUNK + 1);
+        ByteString chunk = new StorageMap(Keys.LOT_INFO).get((lot - 1) / LOTS_PER_CHUNK + 1);
         return chunk.get((lot - 1) % LOTS_PER_CHUNK) & BYTE_MASK;
     }
 

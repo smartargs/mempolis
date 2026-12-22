@@ -34,6 +34,22 @@ function controlCoordinate(def: TrackDef, axis: 0 | 1): (i: number) => number {
 
 function sampleCenterline(def: TrackDef): { xs: number[]; ys: number[] } {
   const pts = def.points;
+  if (def.circle) {
+    const [x, y] = pts[0];
+    const radius = (pts[2][1] - y) / 2;
+    const direction = Math.sign(pts[1][0] - x);
+    if (pts.length !== 4 || !(radius > 0) || !direction || pts[2][0] !== x ||
+        pts[1][1] !== y + radius || pts[3][1] !== y + radius ||
+        pts[1][0] !== x + direction * radius || pts[3][0] !== x - direction * radius) throw new Error('Invalid circle');
+    const steps = 4 * Math.ceil(Math.PI * radius / (2 * SAMPLE_SPACING));
+    const xs: number[] = [], ys: number[] = [];
+    for (let i = 0; i < steps; i++) {
+      const angle = 2 * Math.PI * i / steps;
+      xs.push(x + direction * Math.round(radius * Math.sin(angle) * 1e6) / 1e6);
+      ys.push(y + radius - Math.round(radius * Math.cos(angle) * 1e6) / 1e6);
+    }
+    return { xs: [...xs, x], ys: [...ys, y] };
+  }
   const m = pts.length;
   const px = controlCoordinate(def, 0);
   const py = controlCoordinate(def, 1);

@@ -6,7 +6,6 @@ import io.neow3j.devpack.Hash160;
 import io.neow3j.devpack.Helper;
 import io.neow3j.devpack.Runtime;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.ContractSourceCode;
 import io.neow3j.devpack.annotations.DisplayName;
@@ -76,9 +75,8 @@ public class FoundersGuestbook {
         if (args[0] == null || !Hash160.isValid(args[0]) || ((Hash160) args[0]).isZero()) Helper.abort("GB: bad owner");
         if (args[1] == null || !ECPoint.isValid(args[1])) Helper.abort("GB: bad gate");
 
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, KEY_OWNER, (Hash160) args[0]);
-        Storage.put(ctx, KEY_GATE, (ByteString) args[1]);
+        Storage.put(KEY_OWNER, (Hash160) args[0]);
+        Storage.put(KEY_GATE, (ByteString) args[1]);
     }
 
     /**
@@ -95,14 +93,13 @@ public class FoundersGuestbook {
         if (!isOpen()) Helper.abort("GB: closed");
         requireVoucher(wallet, voucher);
 
-        StorageContext ctx = Storage.getStorageContext();
-        StorageMap numbers = new StorageMap(ctx, PREFIX_NUMBER_OF);
+        StorageMap numbers = new StorageMap(PREFIX_NUMBER_OF);
         if (numbers.getIntOrZero(wallet) != 0) Helper.abort("GB: already signed");
 
-        int number = Storage.getIntOrZero(ctx, KEY_COUNT) + 1;
-        Storage.put(ctx, KEY_COUNT, number);
+        int number = Storage.getIntOrZero(KEY_COUNT) + 1;
+        Storage.put(KEY_COUNT, number);
         numbers.put(wallet, number);
-        new StorageMap(ctx, PREFIX_FOUNDER_AT).put(number, wallet);
+        new StorageMap(PREFIX_FOUNDER_AT).put(number, wallet);
 
         onSigned.fire(wallet, number);
         return number;
@@ -114,7 +111,7 @@ public class FoundersGuestbook {
         requireOwner();
         if (!isOpen()) Helper.abort("GB: already closed");
 
-        Storage.put(Storage.getStorageContext(), KEY_CLOSED, 1);
+        Storage.put(KEY_CLOSED, 1);
 
         onClosed.fire(getCount());
     }
@@ -129,7 +126,7 @@ public class FoundersGuestbook {
         requireOwner();
         if (gate == null || !ECPoint.isValid(gate)) Helper.abort("GB: bad gate");
 
-        Storage.put(Storage.getStorageContext(), KEY_GATE, gate.toByteString());
+        Storage.put(KEY_GATE, gate.toByteString());
 
         onGateChanged.fire(gate);
     }
@@ -150,38 +147,38 @@ public class FoundersGuestbook {
     /** Whether wallets can still sign. */
     @Safe
     public static boolean isOpen() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), KEY_CLOSED) == 0;
+        return Storage.getIntOrZero(KEY_CLOSED) == 0;
     }
 
     /** The public key whose signature lets a wallet sign. */
     @Safe
     public static ECPoint getGate() {
-        return new ECPoint(Storage.get(Storage.getReadOnlyContext(), KEY_GATE));
+        return new ECPoint(Storage.get(KEY_GATE));
     }
 
     /** The account that can replace the gate, close the book and update the contract. */
     @Safe
     public static Hash160 getOwner() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), KEY_OWNER);
+        return Storage.getHash160(KEY_OWNER);
     }
 
     /** How many wallets have signed. */
     @Safe
     public static int getCount() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), KEY_COUNT);
+        return Storage.getIntOrZero(KEY_COUNT);
     }
 
     /** The founder number of {@code wallet}, or 0 if it never signed. */
     @Safe
     public static int numberOf(Hash160 wallet) {
         requireValidWallet(wallet);
-        return new StorageMap(Storage.getReadOnlyContext(), PREFIX_NUMBER_OF).getIntOrZero(wallet);
+        return new StorageMap(PREFIX_NUMBER_OF).getIntOrZero(wallet);
     }
 
     /** The wallet holding founder {@code number}, or null if no wallet does. */
     @Safe
     public static Hash160 founderAt(int number) {
-        return new StorageMap(Storage.getReadOnlyContext(), PREFIX_FOUNDER_AT).getHash160(number);
+        return new StorageMap(PREFIX_FOUNDER_AT).getHash160(number);
     }
 
     private static void requireFirstCall() {

@@ -14,7 +14,7 @@ export class HudButtons {
   private readonly ghost = requireElement<HTMLButtonElement>('ghost');
   private readonly ghostLabel = requireElement('ghost-label');
 
-  constructor(handlers: HudButtonHandlers) {
+  constructor(handlers: HudButtonHandlers, private readonly rival = false) {
     requireElement<HTMLButtonElement>('restart').addEventListener('click', () => handlers.onRestart());
     this.mute.addEventListener('click', () => handlers.onMute());
     this.ghost.addEventListener('click', () => handlers.onGhost());
@@ -29,6 +29,6 @@ export class HudButtons {
   setGhostChoice(choice: GhostChoice): void {
     this.ghost.classList.toggle('off', choice === 'off');
     this.ghost.dataset.choice = choice;
-    this.ghostLabel.textContent = choice === 'author' ? 'AU' : choice === 'best' ? 'PB' : 'OFF';
+    this.ghostLabel.textContent = choice === 'author' ? (this.rival ? 'VS' : 'AU') : choice === 'best' ? 'PB' : 'OFF';
   }
 }

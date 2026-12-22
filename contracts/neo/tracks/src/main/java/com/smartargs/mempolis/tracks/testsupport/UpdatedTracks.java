@@ -10,6 +10,6 @@ public class UpdatedTracks {
     /** Supply read from the original contract after upgrading. */
     @Safe
     public static int previousSupply() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), 3);
+        return Storage.getIntOrZero(3);
     }
 }

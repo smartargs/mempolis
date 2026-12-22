@@ -3,9 +3,17 @@ import { medalsFor } from './medals/index.ts';
 import { isCopiedRun } from './similarity.ts';
 import { buildTrack, CIRCUITS, decodeInputs, encodeInputs, formatTime, rulesKey } from './sim/index.ts';
 
+const FIRST_MONDAY = Date.UTC(1970, 0, 5);
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Whole weeks since Monday 5 January 1970, using the same clock boundary as the leaderboard. */
 export function competitionWeek(now = Date.now()): number {
-  return Math.floor((now - 345600000) / 604800000);
+  return Math.floor((now - FIRST_MONDAY) / WEEK_MS);
+}
+
+/** Exclusive end of a weekly event, at 00:00 UTC on the following Monday. */
+export function competitionWeekEnd(week: number): number {
+  return FIRST_MONDAY + (week + 1) * WEEK_MS;
 }
 
 const milliseconds = (ticks: number) => Math.round(Number(formatTime(ticks)) * 1000);

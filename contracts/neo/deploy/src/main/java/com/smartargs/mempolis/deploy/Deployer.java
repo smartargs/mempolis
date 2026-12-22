@@ -77,7 +77,7 @@ public final class Deployer {
     public Hash256 send(DeploymentPlan plan) throws IOException {
         Transaction transaction = plan.transaction()
                 .orElseThrow(() -> new IllegalStateException(plan.artifact().name() + " is already deployed."));
-        NeoSendRawTransaction response = transaction.send();
+        NeoSendRawTransaction response = transaction.send().getSendResponse();
         response.throwOnError();
         return response.getSendRawTransaction().getHash();
     }
@@ -102,8 +102,7 @@ public final class Deployer {
     }
 
     private byte[] gateOf(Hash160 hash) throws IOException {
-        return new SmartContract(hash, neow3j).callInvokeFunction("getGate").getInvocationResult().getStack().get(0)
-                .getByteArray();
+        return new SmartContract(hash, neow3j).callFunctionReturningByteArray("getGate");
     }
 
     private void verify(ContractArtifact artifact, Hash160 owner, Optional<ECPublicKey> gate,
@@ -111,21 +110,21 @@ public final class Deployer {
             throws IOException {
         ContractState state = neow3j.getContractState(hash).send().getContractState();
         if (state.getNef().getChecksum() != artifact.nef().getCheckSumAsInteger()) {
-            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " has different code.");
+            throw new IllegalStateException(artifact.name() + " at " + hash + " has different code.");
         }
         if (!state.getManifest().equals(artifact.manifest())) {
-            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " has a different manifest.");
+            throw new IllegalStateException(artifact.name() + " at " + hash + " has a different manifest.");
         }
         Hash160 actualOwner = new SmartContract(hash, neow3j).callFunctionReturningScriptHash("getOwner");
         if (!actualOwner.equals(owner)) {
-            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " is owned by "
+            throw new IllegalStateException(artifact.name() + " at " + hash + " is owned by "
                     + actualOwner.toAddress() + ", not " + owner.toAddress() + ".");
         }
         if (registry.isPresent() && !registry.get().equals(new SmartContract(hash, neow3j).callFunctionReturningScriptHash("getTracks"))) {
-            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " uses a different track registry.");
+            throw new IllegalStateException(artifact.name() + " at " + hash + " uses a different track registry.");
         }
         if (gate.isPresent() && !Arrays.equals(gateOf(hash), gate.get().getEncoded(true))) {
-            throw new IllegalStateException(artifact.name() + " at 0x" + hash + " has a different gate.");
+            throw new IllegalStateException(artifact.name() + " at " + hash + " has a different gate.");
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.smartargs.mempolis.leaderboard;
 
 import com.smartargs.mempolis.testkit.ReadyNeoExpressContainer;
+import com.smartargs.mempolis.leaderboard.testsupport.SeedLeaderboard;
 import com.smartargs.mempolis.testkit.TestHelper;
 import com.smartargs.mempolis.tracks.FullGasTracks;
 import io.neow3j.contract.SmartContract;
@@ -105,6 +106,79 @@ public class TrackRecordsTest {
         var tx = assertHalted(send(board, "submitScore", driver, score(driver, route, time, replay, demo)), rpc);
         assertThat(tx.getNotifications().get(0).getEventName()).isEqualTo("Score");
         assertThat(read(board, "trackBest", byteArray(hash(route)), wallet(driver)).getInteger().intValue()).isEqualTo(time);
+    }
+
+    @Test
+    @DisplayName("An upgrade pages existing ties exactly once and counts ranks past the first scan")
+    void pages() throws Throwable {
+        var sender = fundedAccount(rpc, ext);
+        var id = byteArray(hash(layout));
+        var seeded = deploy(SeedLeaderboard.class, sender, wallet(sender), rpc);
+        for (int i = 1; i <= 258; i += 25) {
+            assertHalted(send(seeded, "seed", sender, id, integer(i), integer(Math.min(i + 24, 258))), rpc);
+        }
+        assertHalted(sendUpdate(seeded, FullGasLeaderboard.class, sender), rpc);
+        var start = byteArray(new byte[0]);
+        var page = read(seeded, "recordsPage", id, start).getList();
+        assertThat(page.get(0).getInteger().intValue()).isEqualTo(50);
+        assertThat(page.get(1).getList()).hasSize(25);
+        var next = read(seeded, "recordsPage", id, byteArray(page.get(2).getByteArray())).getList();
+        assertThat(next.get(1).getList()).hasSize(25);
+        assertThat(next.get(2).getValue()).isNull();
+        for (int i = 1; i <= 50; i++) {
+            var row = (i <= 25 ? page : next).get(1).getList().get((i - 1) % 25).getList();
+            assertThat(row.get(0).getString()).isEqualTo("abcdefghijkl" + (10000000 + i));
+            assertThat(row.get(1).getInteger().intValue()).isEqualTo(10000);
+        }
+        var driver = byteArray("abcdefghijkl10000022".getBytes(UTF_8));
+        assertThat(read(seeded, "recordRank", id, driver, start).getList().get(1).getInteger().intValue()).isEqualTo(22);
+        assertThat(read(seeded, "recordRank", id, wallet(alice), start).getList().get(3).getInteger().intValue()).isZero();
+        var last = byteArray("abcdefghijkl10000258".getBytes(UTF_8));
+        var first = read(seeded, "weeklyRank", integer(42), last, start).getList();
+        assertThat(first.get(1).getInteger().intValue()).isEqualTo(256);
+        var rest = read(seeded, "weeklyRank", integer(42), last, byteArray(first.get(2).getByteArray())).getList();
+        assertThat(rest.get(0).getInteger()).isEqualTo(first.get(0).getInteger());
+        assertThat(rest.get(1).getInteger().intValue()).isEqualTo(2);
+        assertThat(rest.get(2).getValue()).isNull();
+        assertThat(rest.get(3).getInteger().intValue()).isEqualTo(10000);
+        assertThat(read(seeded, "weekly", integer(42)).getList()).hasSize(10);
+        assertThat(read(seeded, "weeklyPage", integer(42), start).getList().get(1).getList()).hasSize(25);
+        assertThat(read(seeded, "allTime").getList()).hasSize(10);
+        var medals = read(seeded, "allTimePage", start).getList();
+        var revision = medals.get(0).getInteger();
+        for (int position = 1; position <= 52; position++) {
+            if (position == 26 || position == 51) {
+                assertThat(medals.get(2).getByteArray()).hasSize(44);
+                medals = read(seeded, "allTimePage", byteArray(medals.get(2).getByteArray())).getList();
+                assertThat(medals.get(0).getInteger()).isEqualTo(revision);
+            }
+            assertThat(medals.get(1).getList()).hasSize(position > 50 ? 2 : 25);
+            var row = medals.get(1).getList().get((position - 1) % 25).getList();
+            int walletId = position == 1 ? 1 : position == 26 ? 2 : position == 52 ? 3 :
+                    position <= 25 ? position + 2 : position + 1;
+            assertThat(row.get(0).getString()).isEqualTo("abcdefghijkl" + (10000000 + walletId));
+            int metal = position <= 25 ? 0 : position <= 51 ? 1 : 2;
+            assertThat(row.get(1).getList().get(metal).getInteger().intValue()).isEqualTo(position == 1 ? 2 : 1);
+        }
+        assertThat(medals.get(2).getValue()).isNull();
+    }
+
+    @Test
+    @DisplayName("Paged reads reject malformed subjects and cursors")
+    void invalidPages() throws Throwable {
+        var start = byteArray(new byte[0]);
+        var id = byteArray(hash(layout));
+        assertReadAborts(board, "weeklyPage", "LB: bad week", integer(0), start);
+        assertReadAborts(board, "weeklyRank", "LB: bad week", integer(0), wallet(alice), start);
+        assertReadAborts(board, "recordsPage", "LB: bad hash", start, start);
+        assertReadAborts(board, "recordRank", "LB: bad hash", start, wallet(alice), start);
+        assertReadAborts(board, "weeklyRank", "LB: bad account", integer(week), any(null), start);
+        assertReadAborts(board, "recordRank", "LB: bad account", id, byteArray(new byte[20]), start);
+        assertReadAborts(board, "recordsPage", "LB: bad cursor", id, byteArray(new byte[33]));
+        assertReadAborts(board, "weeklyPage", "LB: bad cursor", integer(week), any(null));
+        assertReadAborts(board, "allTimePage", "LB: bad cursor", any(null));
+        assertReadAborts(board, "allTimePage", "LB: bad cursor", byteArray(new byte[43]));
+        assertReadAborts(board, "allTimePage", "LB: bad cursor", byteArray(new byte[45]));
     }
 
     @Test

@@ -175,6 +175,9 @@ public class ModerationTest {
         int week = week();
         assertHalted(send(board, "submit", alice, lap(alice, 10000, 1, "forged")), rpc);
         assertHalted(send(board, "submit", bob, lap(bob, 10000, 10500, "honest")), rpc);
+        var cursor = byteArray(new byte[0]);
+        var before = read(board, "weeklyRank", integer(week), wallet(bob), cursor).getList();
+        assertThat(before.get(1).getInteger().intValue()).isEqualTo(2);
         assertAborted(send(board, "voidLap", bob, wallet(alice), integer(week)), "LB: not owner", rpc);
         assertAborted(send(board, "voidScore", bob, wallet(alice), id(1)), "LB: not owner", rpc);
 
@@ -185,8 +188,16 @@ public class ModerationTest {
         assertThat(read(board, "weekly", integer(week)).getList()).hasSize(1);
         assertThat(read(board, "allTime").getList()).isEmpty();
         assertThat(read(board, "trackBest", id(1), wallet(alice)).getInteger()).isEqualTo(BigInteger.ONE);
+        var after = read(board, "weeklyRank", integer(week), wallet(bob), cursor).getList();
+        assertThat(after.get(0).getInteger()).isGreaterThan(before.get(0).getInteger());
+        assertThat(after.get(1).getInteger().intValue()).isEqualTo(1);
+        var prior = read(board, "recordRank", id(1), wallet(bob), cursor).getList();
+        assertThat(prior.get(1).getInteger().intValue()).isEqualTo(2);
 
         assertHalted(send(board, "voidScore", owner, wallet(alice), id(1)), rpc);
+        var promoted = read(board, "recordRank", id(1), wallet(bob), cursor).getList();
+        assertThat(promoted.get(0).getInteger()).isGreaterThan(prior.get(0).getInteger());
+        assertThat(promoted.get(1).getInteger().intValue()).isEqualTo(1);
         assertAborted(send(board, "voidScore", owner, wallet(alice), id(1)), "LB: no result", rpc);
         assertThat(read(board, "records", id(1)).getList()).hasSize(1);
         var stats = read(board, "trackStats", id(1)).getList();

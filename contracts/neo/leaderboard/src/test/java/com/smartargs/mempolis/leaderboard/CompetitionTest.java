@@ -282,6 +282,10 @@ public class CompetitionTest {
         counts(read(reader, "results", board, wallet(sender)), 1, 0, 0);
         counts(read(reader, "results", board, byteArray(hash(layout))).getList().get(4), 1, 1, 1);
         var closed = read(contest, "allTime").getList();
+        var start = byteArray(new byte[0]);
+        var pendingPage = read(contest, "allTimePage", start).getList();
+        assertThat(pendingPage.get(1).getList()).hasSize(3);
+        assertThat(pendingPage.get(2).getValue()).isNull();
         assertThat(closed).hasSize(3);
         counts(closed.get(0).getList().get(1), 1, 0, 0);
         counts(closed.get(1).getList().get(1), 0, 1, 0);
@@ -289,6 +293,7 @@ public class CompetitionTest {
         assertThat(read(contest, "weekly", integer(week)).getList()).isEmpty();
         assertAborted(send(contest, "submit", alice, lap(contest, alice, 9999, "first")), "LB: duplicate lap", rpc);
         post(contest, alice, 15000, "second");
+        assertThat(read(contest, "allTimePage", start).getList().get(0).getInteger()).isEqualTo(pendingPage.get(0).getInteger());
         counts(read(reader, "results", board, wallet(sender)), 1, 0, 0);
         counts(read(reader, "results", board, byteArray(hash(layout))).getList().get(4), 1, 1, 1);
         counts(read(contest, "medals", wallet(alice)), 0, 1, 0);
@@ -305,7 +310,10 @@ public class CompetitionTest {
         counts(stats.get(4), 2, 1, 1);
         assertThat(read(contest, "allTime").getList().get(0).getList().get(0).getByteArray())
                 .isEqualTo(alice.getScriptHash().toLittleEndianArray());
+        var revision = read(contest, "allTimePage", start).getList().get(0).getInteger();
+        assertThat(revision).isGreaterThan(pendingPage.get(0).getInteger());
         assertHalted(send(contest, "voidLap", owner, wallet(sender), integer(prior)), rpc);
+        assertThat(read(contest, "allTimePage", start).getList().get(0).getInteger()).isGreaterThan(revision);
         assertThat(read(contest, "winner", integer(prior)).getByteArray()).isEqualTo(alice.getScriptHash().toLittleEndianArray());
         counts(read(contest, "medals", wallet(sender)), 0, 0, 0);
         counts(read(contest, "medals", wallet(alice)), 2, 0, 0);

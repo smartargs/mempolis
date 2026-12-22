@@ -141,7 +141,7 @@ public final class DeployCli {
     private static boolean recorded(Options options, List<DeploymentPlan> plans) throws IOException {
         DeploymentLog record = recordOf(options.network());
         return plans.stream().allMatch(plan -> record.find(plan.artifact().name())
-                .filter(deployment -> deployment.hash().equals("0x" + plan.hash()))
+                .filter(deployment -> deployment.hash().equals(plan.hash().toString()))
                 .isPresent());
     }
 
@@ -150,13 +150,13 @@ public final class DeployCli {
         String transaction = null;
         if (!plan.alreadyDeployed()) {
             Hash256 sent = deployer.send(plan);
-            System.out.println("Sent " + plan.artifact().name() + ": 0x" + sent);
+            System.out.println("Sent " + plan.artifact().name() + ": " + sent);
             deployer.confirm(plan, sent);
-            System.out.println("Confirmed 0x" + plan.hash());
-            transaction = "0x" + sent;
+            System.out.println("Confirmed " + plan.hash());
+            transaction = sent.toString();
         }
         ContractArtifact artifact = plan.artifact();
-        return new Deployment("0x" + plan.hash(), transaction, plan.owner().toAddress(), sender.getAddress(),
+        return new Deployment(plan.hash().toString(), transaction, plan.owner().toAddress(), sender.getAddress(),
                 artifact.nef().getCheckSumAsInteger(), artifact.fingerprint(), commit);
     }
 
@@ -168,7 +168,7 @@ public final class DeployCli {
         System.out.println("Owner     " + owner.toAddress());
         for (DeploymentPlan plan : plans) {
             String state = plan.alreadyDeployed() ? "already deployed" : gas(BigInteger.valueOf(plan.fee())) + " GAS";
-            System.out.println(plan.artifact().name() + ": 0x" + plan.hash() + " (" + state + ")");
+            System.out.println(plan.artifact().name() + ": " + plan.hash() + " (" + state + ")");
         }
         System.out.println("Cost      " + gas(fee) + " GAS, balance " + gas(balance) + " GAS");
     }

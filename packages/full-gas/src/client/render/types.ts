@@ -1,4 +1,4 @@
-import type { Particle, TrailSegment } from '../effects/index.ts';
+import type { Particle, TrailPoint, TyrePuff } from '../effects/index.ts';
 import type { BackdropView } from './view.ts';
 import type { Pose } from '../pose/index.ts';
 
@@ -21,8 +21,10 @@ export interface GhostView extends Pose {
 
 /** Visual effects to draw this frame. */
 export interface EffectsView {
-  readonly trails: readonly TrailSegment[];
+  readonly dirt: boolean;
+  readonly trails: readonly TrailPoint[];
   readonly particles: readonly Particle[];
+  readonly puffs: readonly TyrePuff[];
 }
 
 /** Everything the renderer needs for one frame. */

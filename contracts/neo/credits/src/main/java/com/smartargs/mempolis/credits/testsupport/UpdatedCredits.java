@@ -1,7 +1,6 @@
 package com.smartargs.mempolis.credits.testsupport;
 
 import io.neow3j.devpack.Hash160;
-import io.neow3j.devpack.Storage;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.DisplayName;
 import io.neow3j.devpack.annotations.Safe;
@@ -21,6 +20,6 @@ public class UpdatedCredits {
     /** A balance, read from the storage the first version wrote. */
     @Safe
     public static int balanceOf(Hash160 wallet) {
-        return new StorageMap(Storage.getReadOnlyContext(), PREFIX_BALANCE).getIntOrZero(wallet);
+        return new StorageMap(PREFIX_BALANCE).getIntOrZero(wallet);
     }
 }

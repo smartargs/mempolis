@@ -9,7 +9,6 @@ import io.neow3j.devpack.Iterator;
 import io.neow3j.devpack.Map;
 import io.neow3j.devpack.Runtime;
 import io.neow3j.devpack.Storage;
-import io.neow3j.devpack.StorageContext;
 import io.neow3j.devpack.StorageMap;
 import io.neow3j.devpack.annotations.*;
 import io.neow3j.devpack.constants.CallFlags;
@@ -72,9 +71,8 @@ public class FullGasTracks {
         if (args.length != 2) Helper.abort("FG: bad deploy data");
         checkWallet((Hash160) args[0]);
         checkVerifier(args[1]);
-        StorageContext ctx = Storage.getStorageContext();
-        Storage.put(ctx, ADMIN, (Hash160) args[0]);
-        Storage.put(ctx, VERIFIER, (ByteString) args[1]);
+        Storage.put(ADMIN, (Hash160) args[0]);
+        Storage.put(VERIFIER, (ByteString) args[1]);
     }
 
     /** Replace code with the deployment owner's authorization. */
@@ -89,7 +87,7 @@ public class FullGasTracks {
         firstCall();
         if (!Runtime.checkWitness(getOwner())) Helper.abort("FG: not owner");
         checkVerifier(gate);
-        Storage.put(Storage.getStorageContext(), VERIFIER, gate.toByteString());
+        Storage.put(VERIFIER, gate.toByteString());
         onGateChanged.fire(gate);
     }
 
@@ -110,20 +108,19 @@ public class FullGasTracks {
         ByteString message = Runtime.getExecutingScriptHash().toByteString().concat(creator.toByteString())
                 .concat(Runtime.getNetwork()).concat(id).concat(crypto.sha256(name)).concat(crypto.sha256(record));
         if (!crypto.verifyWithECDsa(message, getGate(), signature, NamedCurveHash.secp256r1SHA256)) Helper.abort("FG: bad proof");
-        StorageContext ctx = Storage.getStorageContext();
         int number = totalSupply() + 1;
         int week = (Runtime.getTime() - 345600000) / 604800000;
-        useQuota(ctx, creator, week);
-        if (Storage.getIntOrZero(ctx, MINT_WEEK) != week) {
-            Storage.put(ctx, MINT_WEEK, week);
-            Storage.put(ctx, ELIGIBLE, number == 1 ? 1 : number - 1);
+        useQuota(creator, week);
+        if (Storage.getIntOrZero(MINT_WEEK) != week) {
+            Storage.put(MINT_WEEK, week);
+            Storage.put(ELIGIBLE, number == 1 ? 1 : number - 1);
         }
-        Storage.put(ctx, SUPPLY, number);
-        new StorageMap(ctx, INDEX).put(number, id);
-        new StorageMap(ctx, NAME).put(id, name);
-        new StorageMap(ctx, RECORD).put(id, record);
-        new StorageMap(ctx, AUTHOR).put(id, creator);
-        assign(ctx, creator, id);
+        Storage.put(SUPPLY, number);
+        new StorageMap(INDEX).put(number, id);
+        new StorageMap(NAME).put(id, name);
+        new StorageMap(RECORD).put(id, record);
+        new StorageMap(AUTHOR).put(id, creator);
+        assign(creator, id);
         notifyRecipient(null, creator, id, null);
         return id;
     }
@@ -137,13 +134,12 @@ public class FullGasTracks {
         Hash160 from = ownerOf(tokenId);
         if (from == null || !Runtime.checkWitness(from)) return false;
         if (!from.equals(to)) {
-            StorageContext ctx = Storage.getStorageContext();
             int left = balanceOf(from) - 1;
-            StorageMap balances = new StorageMap(ctx, BALANCE);
+            StorageMap balances = new StorageMap(BALANCE);
             if (left == 0) balances.delete(from);
             else balances.put(from, left);
-            new StorageMap(ctx, HOLDINGS).delete(from.toByteString().concat(tokenId));
-            assign(ctx, to, tokenId);
+            new StorageMap(HOLDINGS).delete(from.toByteString().concat(tokenId));
+            assign(to, tokenId);
         }
         notifyRecipient(from, to, tokenId, data);
         return true;
@@ -163,18 +159,18 @@ public class FullGasTracks {
         if (first != 2 && first != 3) Helper.abort("FG: bad verifier");
     }
 
-    private static void useQuota(StorageContext ctx, Hash160 creator, int week) {
-        StorageMap quotas = new StorageMap(ctx, QUOTA);
+    private static void useQuota(Hash160 creator, int week) {
+        StorageMap quotas = new StorageMap(QUOTA);
         int used = quotas.getIntOrZero(creator);
         if (used / QUOTA_BASE != week) used = week * QUOTA_BASE;
         if (used % QUOTA_BASE >= MINTS_PER_WEEK) Helper.abort("FG: weekly limit");
         quotas.put(creator, used + 1);
     }
 
-    private static void assign(StorageContext ctx, Hash160 to, ByteString id) {
-        new StorageMap(ctx, OWNER).put(id, to);
-        new StorageMap(ctx, BALANCE).put(to, balanceOf(to) + 1);
-        new StorageMap(ctx, HOLDINGS).put(to.toByteString().concat(id), id);
+    private static void assign(Hash160 to, ByteString id) {
+        new StorageMap(OWNER).put(id, to);
+        new StorageMap(BALANCE).put(to, balanceOf(to) + 1);
+        new StorageMap(HOLDINGS).put(to.toByteString().concat(id), id);
     }
 
     private static void notifyRecipient(Hash160 from, Hash160 to, ByteString id, Object data) {
@@ -187,13 +183,13 @@ public class FullGasTracks {
     /** Account authorized to update this contract. */
     @Safe
     public static Hash160 getOwner() {
-        return Storage.getHash160(Storage.getReadOnlyContext(), ADMIN);
+        return Storage.getHash160(ADMIN);
     }
 
     /** Compressed public key of the author-lap verifier. */
     @Safe
     public static ECPoint getGate() {
-        return new ECPoint(Storage.get(Storage.getReadOnlyContext(), VERIFIER));
+        return new ECPoint(Storage.get(VERIFIER));
     }
 
     /** Track token ticker. */
@@ -206,14 +202,13 @@ public class FullGasTracks {
 
     /** Number of confirmed circuits. */
     @Safe
-    public static int totalSupply() { return Storage.getIntOrZero(Storage.getReadOnlyContext(), SUPPLY); }
+    public static int totalSupply() { return Storage.getIntOrZero(SUPPLY); }
 
     /** Monday's catalogue size, with the first ever mint eligible immediately. */
     @Safe
     public static int weeklySupply() {
-        StorageContext ctx = Storage.getReadOnlyContext();
-        if (Storage.getIntOrZero(ctx, MINT_WEEK) == (Runtime.getTime() - 345600000) / 604800000) {
-            return Storage.getIntOrZero(ctx, ELIGIBLE);
+        if (Storage.getIntOrZero(MINT_WEEK) == (Runtime.getTime() - 345600000) / 604800000) {
+            return Storage.getIntOrZero(ELIGIBLE);
         }
         return totalSupply();
     }
@@ -222,51 +217,50 @@ public class FullGasTracks {
     @Safe
     public static boolean hasMinted(Hash160 creator) {
         checkWallet(creator);
-        return new StorageMap(Storage.getReadOnlyContext(), QUOTA).getIntOrZero(creator) > 0;
+        return new StorageMap(QUOTA).getIntOrZero(creator) > 0;
     }
 
     /** Number of circuits owned by a wallet. */
     @Safe
     public static int balanceOf(Hash160 owner) {
         checkWallet(owner);
-        return new StorageMap(Storage.getReadOnlyContext(), BALANCE).getIntOrZero(owner);
+        return new StorageMap(BALANCE).getIntOrZero(owner);
     }
 
     /** Every published circuit id. */
     @Safe
     public static Iterator<ByteString> tokens() {
-        return (Iterator<ByteString>) Storage.find(Storage.getReadOnlyContext(), OWNER, FindOptions.KeysOnly | FindOptions.RemovePrefix);
+        return (Iterator<ByteString>) Storage.find(OWNER, FindOptions.KeysOnly | FindOptions.RemovePrefix);
     }
 
     /** Token ids currently owned by this wallet. */
     @Safe
     public static Iterator<ByteString> tokensOf(Hash160 owner) {
         checkWallet(owner);
-        return (Iterator<ByteString>) Storage.find(Storage.getReadOnlyContext(), new ByteString(HOLDINGS).concat(owner), FindOptions.ValuesOnly);
+        return (Iterator<ByteString>) Storage.find(new ByteString(HOLDINGS).concat(owner), FindOptions.ValuesOnly);
     }
 
     /** One-based publication order for bounded client pagination. */
     @Safe
     public static ByteString tokenAt(int number) {
-        return new StorageMap(Storage.getReadOnlyContext(), INDEX).get(number);
+        return new StorageMap(INDEX).get(number);
     }
 
     /** Current owner, or null before publication. */
     @Safe
     public static Hash160 ownerOf(ByteString tokenId) {
         if (tokenId == null || tokenId.length() != 32) Helper.abort("FG: bad token");
-        return new StorageMap(Storage.getReadOnlyContext(), OWNER).getHash160(tokenId);
+        return new StorageMap(OWNER).getHash160(tokenId);
     }
 
     /** Immutable metadata including the creator and the replay package. */
     @Safe
     public static Map<String, Object> properties(ByteString tokenId) {
         if (ownerOf(tokenId) == null) Helper.abort("FG: unknown track");
-        StorageContext ctx = Storage.getReadOnlyContext();
         Map<String, Object> props = new Map<>();
-        props.put("name", new StorageMap(ctx, NAME).getString(tokenId));
-        props.put("creator", new StorageMap(ctx, AUTHOR).getHash160(tokenId));
-        props.put("record", new StorageMap(ctx, RECORD).get(tokenId));
+        props.put("name", new StorageMap(NAME).getString(tokenId));
+        props.put("creator", new StorageMap(AUTHOR).getHash160(tokenId));
+        props.put("record", new StorageMap(RECORD).get(tokenId));
         return props;
     }
 }

@@ -1,5 +1,5 @@
 import { createEvents, createRace, encodeInputs, rulesKey, verifyLap, stepRace, type RaceState, type StepEvents, type Track } from '../../sim/index.ts';
-import type { GhostRun } from '../ghost/index.ts';
+import type { RaceGhost } from '../ghost/index.ts';
 import { PoseHistory, type Pose } from '../pose/index.ts';
 
 /** One attempt at a track: the player's race, its recorded inputs and an optional ghost. */
@@ -8,7 +8,7 @@ export class RaceSession {
   private readonly ev = createEvents();
   private readonly history = new PoseHistory();
   private inputs: number[] = [];
-  private ghostRun: GhostRun | null = null;
+  private ghostRun: RaceGhost | null = null;
 
   constructor(private readonly track: Track) {
     this.current = createRace(track);
@@ -21,7 +21,7 @@ export class RaceSession {
   }
 
   /** The ghost raced against, if any. */
-  get ghost(): GhostRun | null {
+  get ghost(): RaceGhost | null {
     return this.ghostRun;
   }
 
@@ -31,7 +31,7 @@ export class RaceSession {
   }
 
   /** Starts a fresh attempt against `ghost`. */
-  reset(ghost: GhostRun | null): void {
+  reset(ghost: RaceGhost | null): void {
     this.current = createRace(this.track);
     this.history.capture(this.current.car);
     this.inputs = [];
@@ -40,7 +40,7 @@ export class RaceSession {
   }
 
   /** Swaps the ghost mid-race, fast-forwarded to the player's current tick. */
-  replaceGhost(ghost: GhostRun | null): void {
+  replaceGhost(ghost: RaceGhost | null): void {
     ghost?.reset();
     for (let i = 0; i < this.current.tick; i++) ghost?.step();
     this.ghostRun = ghost;

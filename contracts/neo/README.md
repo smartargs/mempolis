@@ -22,7 +22,7 @@ export JAVA_HOME=/path/to/jdk-21
 ./gradlew neow3jCompile    # writes the .nef and manifest to <module>/build/neow3j
 ```
 
-`testkit/src/main/resources/test.neo-express` is the neow3j default config with `rpc.MaxGasInvoke` raised. Without it, deploying on the Neo 3.10 test node fails with `Insufficient GAS`. Its keys are neow3j's public test keys. `ReadyNeoExpressContainer` waits for the node's RPC methods to answer, because its port can open first.
+`testkit/src/main/resources/test.neo-express` is the neow3j default config with `rpc.MaxGasInvoke` raised to cover deployment. Its keys are neow3j's public test keys. `ReadyNeoExpressContainer` waits for the node's RPC methods to answer, because its port can open first.
 
 Classes in a `testsupport` package are test code. They sit in `src/main` because the test node needs them as Java 8 bytecode, and they are never deployed.
 

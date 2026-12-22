@@ -19,6 +19,6 @@ public class UpdatedDeed {
     /** How many lots are registered, read from the storage the first version wrote. */
     @Safe
     public static int lotCount() {
-        return Storage.getIntOrZero(Storage.getReadOnlyContext(), KEY_LOTS);
+        return Storage.getIntOrZero(KEY_LOTS);
     }
 }

@@ -13,6 +13,8 @@ export interface TrackDef {
   width: number;
   /** Position of the timing line in millionths of a lap from the first control point. */
   readonly start?: number;
+  /** Circular road through the four cardinal points starting at the top. */
+  readonly circle?: boolean;
   /** Circuit control points in driving order. The first is listed only once. */
   points: ReadonlyArray<readonly [number, number]>;
 }

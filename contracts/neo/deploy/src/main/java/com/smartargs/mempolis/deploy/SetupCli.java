@@ -56,7 +56,7 @@ public final class SetupCli {
         CitySetup setup = new CitySetup(neow3j, deed, owner);
 
         int[] missing = setup.missing(plan);
-        System.out.println("Deed      0x" + deed + " on " + network.label());
+        System.out.println("Deed      " + deed + " on " + network.label());
         System.out.println("Owner     " + owner.getAddress());
         System.out.println("Plan      " + plan.lots().size() + " lots, " + plan.queue().size() + " queued");
         System.out.println("Missing   " + missing[0] + " lots, " + missing[1] + " queue places");

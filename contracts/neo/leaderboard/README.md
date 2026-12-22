@@ -4,7 +4,7 @@ A Neo N3 leaderboard for built-in circuits and tracks published through [Full Ga
 
 ## Track records
 
-Every circuit has a permanent top ten, with one best time per wallet. Regular submissions only update track records. A weekly submission also updates the permanent record when faster. A previous record never enters a weekly competition automatically.
+Every circuit has permanent standings with one best time per wallet. Regular submissions only update track records. A weekly submission also updates the permanent record when faster. A previous record never enters a weekly competition automatically.
 
 ## Competition rules
 
@@ -56,12 +56,23 @@ Run `./deploy.sh testnet full-gas --verifier <public key> --dry-run` to price bo
 | `isBenched(number)` | Whether the mint number is excluded from upcoming selections |
 | `isBanned(driver)` | Whether the address is blocked from submitting leaderboard times |
 | `records(id)` | Ten fastest drivers across all weeks and ordinary races |
+| `recordsPage(id, start)`, `weeklyPage(week, start)` | Up to 25 entries in finish order as `[revision, rows, next]` |
+| `recordRank(id, driver, start)`, `weeklyRank(week, driver, start)` | Up to 256 entries counted toward a wallet's position as `[revision, count, next, milliseconds]` |
 | `trackBest(id, driver)` | Permanent personal best in milliseconds, or zero |
 | `weekly(week)` | Top ten wallets and their best times in milliseconds |
 | `best(week, driver)` | A driver's time, or zero |
-| `allTime()` | Top ten wallets and their counts, sorted by total medals, then gold, silver and wallet bytes |
+| `allTime()` | First ten wallets and their counts, sorted by total medals, then gold, silver and wallet bytes |
+| `allTimePage(start)` | Up to 25 medal holders in the same order as `[revision, rows, next]`. Each row contains the wallet and its gold, silver and bronze counts. |
 | `medals(driver)` | Lifetime gold, silver and bronze counts |
 | `trackStats(id)` | Recorded appearances, unique drivers, record time, holder and medal counts |
+
+### Reading standings
+
+Start with an empty byte array. Pass each returned `next` byte string unchanged to read from the first unread entry, including when several drivers have identical times. A null cursor ends the list. If the revision changes between reads, restart from the first page.
+
+The medal cursor is 44 bytes. It combines three eight-byte ranking fields and the wallet. The latest closed podium is merged on each page even before the next submission writes it to the index. The medal revision advances at the week boundary and when a closed result is removed.
+
+For a wallet outside the loaded rows, start a rank lookup at the next page cursor. Add each returned count to the number of loaded rows until the cursor is null. The final count includes the driver, giving a one-based rank. A time of zero means there is no result in the searched range. These reads use the existing sorted entries and require no migration.
 
 ## Result verification
 

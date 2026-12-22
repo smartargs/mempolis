@@ -1,6 +1,6 @@
 import type { Track } from '../../sim/index.ts';
 import type { CityTheme } from '../theme/index.ts';
-import { drawParticles, drawTrails } from './effects-layer.ts';
+import { drawParticles, drawTrails, drawTyreWake, tyreSprites } from './effects-layer.ts';
 import { RoadLayer } from './road-layer.ts';
 import type { Backdrop, FrameView, VehiclePainter } from './types.ts';
 
@@ -8,6 +8,7 @@ import type { Backdrop, FrameView, VehiclePainter } from './types.ts';
 export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly road: RoadLayer;
+  private readonly wake: HTMLCanvasElement[];
   private dpr = 1;
   private readonly night: boolean;
   /** Canvas size in CSS px. */
@@ -25,6 +26,7 @@ export class Renderer {
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
     this.night = track.def.time === 'night';
+    this.wake = tyreSprites(track.def.surface === 'dirt', this.night);
     this.road = new RoadLayer(track, theme);
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -51,6 +53,7 @@ export class Renderer {
     this.backdrop.draw(ctx, { x0: view.camX - halfW, y0: view.camY - halfH, x1: view.camX + halfW, y1: view.camY + halfH });
     this.road.drawGround(ctx, view.progress, this.night);
     drawTrails(ctx, view.effects, view.tick);
+    drawTyreWake(ctx, view.effects, this.wake);
     if (view.ghost) this.cars.drawGhost(ctx, view.ghost);
     this.cars.drawCar(ctx, view.car, view.tick, this.night);
     drawParticles(ctx, view.effects);

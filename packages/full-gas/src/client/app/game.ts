@@ -7,6 +7,7 @@ import type { InputSource } from '../input/index.ts';
 import type { Camera, GhostView, Renderer } from '../render/index.ts';
 import type { Opponents } from './opponents.ts';
 import type { PersonalBest } from './personal-best.ts';
+import type { StoredBest } from '../storage/index.ts';
 import type { Preferences } from './preferences.ts';
 import { RaceSession } from './race-session.ts';
 import { playTickCues, updateCarSound } from './sound-cues.ts';
@@ -28,6 +29,7 @@ export interface GameDeps {
   preferences: Preferences;
   personalBest: PersonalBest;
   opponents: Opponents;
+  onFinish?: (saved: StoredBest | null) => void;
 }
 
 const STEP = 1 / TICK_RATE;
@@ -77,15 +79,15 @@ export class Game {
   /** Enter, Space or a tap: starts from the title, or races again after the finish screen has settled. */
   confirm(): void {
     this.deps.sfx.unlock();
-    if (this.phaseNow === 'title') this.beginCountdown();
-    else if (this.phaseNow === 'finished' && performance.now() - this.finishedAt > FINISH_GUARD_MS) this.restart();
+    if (this.phaseNow === 'title' || (this.phaseNow === 'finished' && performance.now() - this.finishedAt > FINISH_GUARD_MS)) {
+      this.beginCountdown();
+    }
   }
 
-  /** Restarts immediately; from the title screen, starts the countdown. */
+  /** Race again, including keyboard retries, starts with the same countdown. */
   requestRestart(): void {
     this.deps.sfx.unlock();
-    if (this.phaseNow === 'title') this.beginCountdown();
-    else this.restart();
+    if (this.phaseNow !== 'countdown') this.beginCountdown();
   }
 
   /** Toggles sound. */
@@ -119,12 +121,6 @@ export class Game {
     this.countdown = COUNTDOWN_STEP * 3;
     this.deps.overlays.showCountdown('3');
     this.deps.sfx.countdown(false);
-  }
-
-  private restart(): void {
-    this.resetRace();
-    this.phaseNow = 'racing';
-    this.deps.overlays.hideAll();
   }
 
   private frame = (now: number): void => {
@@ -176,8 +172,10 @@ export class Game {
     this.finishedAt = performance.now();
     this.deps.sfx.finish();
     const { finishTicks } = this.session.race;
-    if (!this.session.verifyReplay()) console.error('Replay mismatch', { live: finishTicks });
-    const { previousTicks } = this.deps.personalBest.record(finishTicks, this.session.recordedInputs);
+    const verified = this.session.verifyReplay();
+    if (!verified) console.error('Replay mismatch', { live: finishTicks });
+    const { previousTicks, saved } = this.deps.personalBest.record(finishTicks, this.session.recordedInputs);
+    this.deps.onFinish?.(verified ? saved : null);
     this.deps.hud.setBest(this.deps.personalBest.finishTicks);
     const ghost = this.session.ghost;
     const author = this.deps.preferences.ghostChoice === 'author' && this.deps.opponents.hasAuthor;
