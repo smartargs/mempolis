@@ -3,6 +3,19 @@ import type { CityTheme } from '../theme/index.ts';
 import { CrossingGuides } from './crossing-guides.ts';
 import { hexAlpha } from './canvas.ts';
 
+function bloom(ctx: CanvasRenderingContext2D, color: string, radius: number, half: number, opacity: number): void {
+  ctx.save();
+  ctx.scale(radius, half);
+  const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  light.addColorStop(0, hexAlpha(color, opacity));
+  light.addColorStop(0.52, hexAlpha(color, opacity * 0.62));
+  light.addColorStop(0.83, hexAlpha(color, opacity * 0.15));
+  light.addColorStop(1, hexAlpha(color, 0));
+  ctx.fillStyle = light;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+}
+
 /** The shared start/finish stripe on the asphalt. */
 export class RoadLayer {
   private readonly guides: CrossingGuides;
@@ -24,23 +37,21 @@ export class RoadLayer {
     const color = returning ? this.theme.finish : this.theme.start;
     const half = this.track.halfWidth;
     ctx.save();
-    ctx.translate((line.ax + line.bx) / 2, (line.ay + line.by) / 2);
+    ctx.translate(this.track.startX, this.track.startY);
     ctx.rotate(Math.atan2(line.ty, line.tx));
-    ctx.fillStyle = '#041020da';
-    ctx.fillRect(-6, -half, 12, 2 * half);
-
-    const spread = night ? 32 : 16;
-    const glow = ctx.createLinearGradient(-spread, 0, spread, 0);
-    glow.addColorStop(0, hexAlpha(color, 0));
-    glow.addColorStop(0.5, hexAlpha(color, night ? 0.52 : 0.32));
-    glow.addColorStop(1, hexAlpha(color, 0));
-    ctx.fillStyle = glow;
-    ctx.fillRect(-spread, -half, 2 * spread, 2 * half);
-
-    ctx.fillStyle = color;
-    ctx.fillRect(-3.5, -half, 7, 2 * half);
-    ctx.fillStyle = '#efffff';
-    ctx.fillRect(-1, -half, 2, 2 * half);
+    bloom(ctx, color, night ? 39 : 24, half, night ? 0.46 : 0.32);
+    bloom(ctx, color, 13, half, 0.78);
+    const tip = half - 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -tip);
+    ctx.lineTo(0, tip);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.strokeStyle = '#efffff';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
     ctx.restore();
   }
 }
